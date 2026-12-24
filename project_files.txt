@@ -1,0 +1,2297 @@
+db.php
+
+<?php
+$conn = new mysqli("localhost", "root", "", "knit-calculator");
+
+if ($conn->connect_error) {
+    die("Ошибка подключения: " . $conn->connect_error);
+}
+?>
+
+
+favorite.php
+
+<?php
+include 'db.php';
+
+if (!isset($_GET['id']) || !is_numeric($_GET['id'])) {
+    die("Ошибка: Не указан ID расчёта");
+}
+
+$id = intval($_GET['id']);
+$action = $_GET['action'] ?? 'add';
+
+if ($action === 'remove') {
+    $conn->query("UPDATE calculations SET is_favorite=0 WHERE id=$id");
+} else {
+    $conn->query("UPDATE calculations SET is_favorite=1 WHERE id=$id");
+}
+
+header("Location: history.php");
+exit;
+?>
+
+get_calculation_data.php
+
+<?php
+session_start();
+include 'db.php';
+
+$user_id = $_SESSION['user_id'] ?? 0;
+
+$stmt = $conn->prepare("
+    SELECT * FROM calculations 
+    WHERE user_id = ? 
+    ORDER BY id DESC 
+    LIMIT 1
+");
+$stmt->bind_param("i", $user_id);
+$stmt->execute();
+$result = $stmt->get_result();
+
+if ($row = $result->fetch_assoc()) {
+    header('Content-Type: application/json');
+    echo json_encode([
+        'success' => true,
+        'data' => [
+            'd' => floatval($row['d']),
+            'A' => 4 * floatval($row['d']),
+            'B' => 0.865 * 4 * floatval($row['d']),
+            'l' => floatval($row['l']),
+            'pg' => floatval($row['pg']),
+            'pv' => floatval($row['pv']),
+            'weaving' => $row['weaving'],
+            'type' => $row['type'],
+            'T' => floatval($row['T']),
+            'Tg' => floatval($row['Tg']),
+            'V' => floatval($row['V'])
+        ]
+    ]);
+} else {
+    echo json_encode(['success' => false, 'message' => 'No calculations found']);
+}
+?>
+
+history.php
+
+<?php
+session_start();
+include 'db.php';
+
+if (!isset($_SESSION['user_id'])) {
+    die("Вы не авторизованы. <a href='login.html'>Войти</a>");
+}
+
+$user_id = (int)$_SESSION['user_id'];
+
+// получаем все расчёты пользователя
+$sql = "SELECT * FROM calculations WHERE user_id=$user_id ORDER BY id DESC";
+$result = $conn->query($sql);
+
+if (!$result) {
+    die("SQL ERROR: " . $conn->error);
+}
+
+echo "<h2>История расчетов</h2>";
+
+while ($row = $result->fetch_assoc()) {
+
+    echo "<div style='border:1px solid #ccc; margin:10px; padding:10px; border-radius:8px;'>";
+
+    // вывод всего результата расчёта
+echo "Условный диаметр (dy) = {$row['dy']} мм<br>";
+echo "Расчетный диаметр (dp) = {$row['dp']} мм<br>";
+echo "Средний диаметр (d) = {$row['d']} мм<br>";
+echo "Длина нити в петле (l) = {$row['l']} мм<br><br>";
+
+echo "Плотность по горизонтали (pg) = {$row['pg']} мм³<br>";
+echo "Плотность по вертикали (pv) = {$row['pv']} мм³<br>";
+echo "Коэффициент соотношения плотностей (c) = {$row['c']}<br><br>";
+
+echo "Линейный модуль петли (ql) = {$row['ql']} мм<br>";
+echo "Поверхностный модуль петли (qp) = {$row['qp']} мм<br>";
+echo "Объёмный модуль петли (qo) = {$row['qo']} мм<br><br>";
+
+echo "Коэффициент линейного заполнения по вертикали (ev) = {$row['ev']}<br>";
+echo "Коэффициент линейного заполнения по горизонтали (eg) = {$row['eg']}<br><br>";
+
+echo "Рыхлость нити (ph) = {$row['ph']}<br>";
+echo "Рыхлость трикотажа (pt) = {$row['pt']}<br><br>";
+
+echo "Поверхностная плотность (кулирная) (p1) = {$row['p1']} мм³<br>";
+echo "Поверхностная плотность (платированная) (p2) = {$row['p2']} мм³<br>";
+echo "Поверхностная плотность (плюшевая) (p3) = {$row['p3']} мм³<br>";
+
+    // избранное
+    if ($row['is_favorite']) {
+        echo "<b>Избранное</b> ";
+        echo "<a href='favorite.php?id=".$row['id']."&action=remove'>Убрать</a>";
+    } else {
+        echo "<a href='favorite.php?id=".$row['id']."&action=add'>Добавить в избранное</a>";
+    }
+
+    echo "</div>";
+}
+
+if ($result->num_rows == 0) {
+    echo "<p>Пока нет сохранённых расчётов</p>";
+}
+echo "<br><a href='project2.html'>Назад</a>";
+?>
+
+
+index.html
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Вход</title>
+    <style>
+        body {
+            font-family: Arial;
+            background: #f5f5f5;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+        .box {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.2);
+            width: 300px;
+        }
+        input {
+            width: 100%;
+            padding: 10px;
+            margin: 10px 0;
+            box-sizing: border-box;
+        }
+        button {
+            width: 100%;
+            padding: 10px;
+            background: green;
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <div class="box">
+        <h2>Вход</h2>
+        <form action="login.php" method="post">
+            <input type="text" name="username" placeholder="Логин" required>
+            <input type="password" name="password" placeholder="Пароль" required>
+            <button type="submit">Войти</button>
+        </form>
+        <p><a href="register.php">Регистрация</a></p>
+    </div>
+</body>
+</html>
+
+install.php
+
+<?php
+$conn = new mysqli("localhost", "root", "", "knit_calculator");
+if ($conn->connect_error) {
+    die("Ошибка подключения: " . $conn->connect_error);
+}
+
+$sql1 = "CREATE TABLE IF NOT EXISTS users (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    username VARCHAR(255) NOT NULL UNIQUE,
+    password VARCHAR(255) NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
+
+$sql2 = "CREATE TABLE IF NOT EXISTS calculations (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    weaving VARCHAR(50) NOT NULL,
+    type VARCHAR(50) NOT NULL,
+    T DECIMAL(10,2) NOT NULL,
+    Tg DECIMAL(10,2) DEFAULT 0,
+    V DECIMAL(10,2) DEFAULT 0,
+    dy DECIMAL(10,4), dp DECIMAL(10,4), d DECIMAL(10,4), l DECIMAL(10,4),
+    pg DECIMAL(10,2), pv DECIMAL(10,2), c DECIMAL(10,3), p DECIMAL(10,4),
+    ql DECIMAL(10,2), qp DECIMAL(10,4), qo DECIMAL(10,4),
+    ev DECIMAL(10,3), eg DECIMAL(10,3),
+    ph DECIMAL(10,4), pt DECIMAL(10,4),
+    p1 DECIMAL(10,4), p2 DECIMAL(10,4), p3 DECIMAL(10,4),
+    is_favorite TINYINT(1) DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
+
+if ($conn->query($sql1) === TRUE) echo "Таблица users создана<br>";
+else echo "Ошибка users: " . $conn->error . "<br>";
+
+if ($conn->query($sql2) === TRUE) echo "Таблица calculations создана<br>";
+else echo "Ошибка calculations: " . $conn->error . "<br>";
+
+$conn->close();
+echo "<br><a href='index.html'>Перейти к приложению</a>";
+?>
+
+login.php
+
+<?php
+session_start();
+include 'db.php';
+
+$username = $_POST['username'];
+$password = $_POST['password'];
+
+// ИЩЕМ ТОЛЬКО ПО ЛОГИНУ
+$stmt = $conn->prepare("SELECT * FROM users WHERE username=?");
+$stmt->bind_param("s", $username);
+$stmt->execute();
+
+$result = $stmt->get_result();
+
+if ($result->num_rows == 1) {
+    $user = $result->fetch_assoc();
+    // ПРОВЕРКА ПАРОЛЯ
+    if (password_verify($password, $user['password'])) {
+
+        $_SESSION['user_id'] = $user['id'];
+
+        header("Location: project2.html");
+        exit;
+
+    } else {
+        echo "Неверный пароль";
+    }
+} else {
+    echo "Пользователь не найден";
+}
+?>
+
+
+project2.html
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Модель трикотажа</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="container">
+    <h2>Калькулятор трикотажа</h2>
+    <form action="project2.php" method="POST">
+        <label>Переплетение:</label>
+        <select name="weaving" id="weaving">
+            <option value="cool">Кулирная</option>
+            <option value="plated">Платированная</option>
+            <option value="plush">Плюшевая</option>
+        </select>
+
+        <br><br>
+
+        <label>Тип нити (16 опций)</label>
+        <select name="type" required>
+            <option value="option1">хлопчатобумажная пряжа</option>
+            <option value="option2">шерстяная пряжа</option>
+            <option value="option3">полиакрилонитрильная пряжа</option>
+            <option value="option4">вискозные нити</option>
+            <option value="option5">медноаммиачные нити</option>
+            <option value="option6">ацетатные нити</option>
+            <option value="option7">полиамидные (капроновые) нити</option>
+            <option value="option8">полиэфирные (лавсановые) нити</option>
+            <option value="option9">триацетатные нити</option>
+            <option value="option10">полиакрилонитрильные нити</option>
+            <option value="option11">полиуретановые нити</option>
+            <option value="option12">полипропиленовые нити</option>
+            <option value="option13">полихлорвиниловые нити</option>
+            <option value="option14">спандексные нити</option>
+            <option value="option15">текстурированные эластик нити</option>
+            <option value="option16">полиэфирные текстурированные нити</option>
+        </select>
+
+        <br><br>
+
+        <label>Линейная плотность покровной нити (T):</label>
+        <input type="number" name="T" step="0.1" required>
+
+        <br><br>
+
+        <div id="tg_block">
+            <label>Линейная плотность грунтовой нити (Tg):</label>
+            <input type="number" name="Tg" step="0.1">
+        </div>
+
+        <br><br>
+
+        <div id="v_block">
+            <label>Высота ворса (V):</label>
+            <input type="number" name="V" step="0.1">
+        </div>
+
+        <br><br>
+
+        <button type="submit">Рассчитать</button>
+    </form>
+    <a href="history.php">История расчетов</a>
+</div>
+
+<script>
+    document.addEventListener("DOMContentLoaded", function() {
+        const weaving = document.getElementById("weaving");
+        const tg = document.getElementById("tg_block");
+        const v = document.getElementById("v_block");
+
+        function updateFields() {
+            if (weaving.value === "cool") {
+                tg.style.display = "none";
+                v.style.display = "none";
+            }
+            else if (weaving.value === "plated") {
+                tg.style.display = "block";
+                v.style.display = "none";
+            }
+            else if (weaving.value === "plush") {
+                tg.style.display = "block";
+                v.style.display = "block";
+            }
+        }
+
+        weaving.addEventListener("change", updateFields);
+        updateFields();
+    });
+</script>
+</body>
+</html>
+
+
+project2.php
+
+<?php
+session_start();
+require_once 'db.php';
+
+// 0. ВСПОМОГАТЕЛЬНАЯ ФУНКЦИЯ
+function getWeavingName($code) {
+    $names = [
+        'cool'   => 'Кулирная гладь',
+        'plated' => 'Платированная гладь',
+        'plush'  => 'Плюшевое переплетение'
+    ];
+    return $names[$code] ?? $code;
+}
+
+// 1. ПОЛУЧЕНИЕ И ВАЛИДАЦИЯ ВХОДНЫХ ДАННЫХ
+$weaving = $_POST['weaving'] ?? '';
+$type = $_POST['type'] ?? '';
+$T = floatval($_POST['T'] ?? 0);
+$Tg = floatval($_POST['Tg'] ?? 0);
+$V = floatval($_POST['V'] ?? 0);
+
+if (empty($weaving) || empty($type) || $T <= 0) {
+    die("<div class='container'><h2>Ошибка</h2><p>Заполните все обязательные поля корректно.</p>
+         <a href='project2.html'>← Назад</a></div>");
+}
+
+// 2. СПРАВОЧНИК ФИЗИКО-МЕХАНИЧЕСКИХ ХАРАКТЕРИСТИК НИТЕЙ
+$types = [
+    'option1'  => ['name' => 'хлопчатобумажная пряжа', 'gamma' => 1.52,   'delta' => 0.8],
+    'option2'  => ['name' => 'шерстяная пряжа',        'gamma' => 1.32,   'delta' => 0.55],
+    'option3'  => ['name' => 'полиакрилонитрильная',   'gamma' => 1.16,   'delta' => 0.75],
+    'option4'  => ['name' => 'вискозные нити',         'gamma' => 1.515,  'delta' => 0.75],
+    'option5'  => ['name' => 'медноаммиачные нити',    'gamma' => 1.52,   'delta' => 0.75],
+    'option6'  => ['name' => 'ацетатные нити',         'gamma' => 1.315,  'delta' => 0.7],
+    'option7'  => ['name' => 'полиамидные (капрон)',   'gamma' => 1.145,  'delta' => 0.6],
+    'option8'  => ['name' => 'полиэфирные (лавсан)',   'gamma' => 1.385,  'delta' => 0.625],
+    'option9'  => ['name' => 'триацетатные нити',      'gamma' => 1.305,  'delta' => 0.7],
+    'option10' => ['name' => 'полиакрилонитрильные',   'gamma' => 1.18,   'delta' => 0.65],
+    'option11' => ['name' => 'полиуретановые нити',    'gamma' => 1.21,   'delta' => 0.75],
+    'option12' => ['name' => 'полипропиленовые нити',  'gamma' => 0.905,  'delta' => 0.425],
+    'option13' => ['name' => 'полихлорвиниловые нити', 'gamma' => 1.39,   'delta' => 0.75],
+    'option14' => ['name' => 'спандексные нити',       'gamma' => 1.1,    'delta' => 0.75],
+    'option15' => ['name' => 'текстурир. эластик',     'gamma' => 1.145,  'delta' => 0.0335],
+    'option16' => ['name' => 'полиэфирные текстур.',   'gamma' => 1.385,  'delta' => 0.05]
+];
+
+if (!isset($types[$type])) {
+    die("<div class='container'><h2>Ошибка</h2><p>Неверный тип пряжи.</p>
+         <a href='project2.html'>← Назад</a></div>");
+}
+
+$gamma = $types[$type]['gamma'];
+$delta = $types[$type]['delta'];
+$typeName = $types[$type]['name'];
+
+// 3. РАСЧЁТ ГЕОМЕТРИЧЕСКИХ ПАРАМЕТРОВ (по Далидовичу)
+$dy = 0.0357 * sqrt($T / $gamma);
+$dp = 0.0357 * sqrt($T / $delta);
+$d  = ($dy + $dp) / 2;
+$A = 4 * $d;
+$B = 0.865 * $A;
+$l = 1.57 * $A + 2 * $B + M_PI * $d;
+
+// 4. РАСЧЁТ ПЛОТНОСТЕЙ И МОДУЛЕЙ
+$pg = 100 / $A;
+$pv = 100 / $B;
+$c  = $A / $B;
+$p  = ($l * $T) / ($A * $B);
+
+$ql = $l / $dy;
+$qp = ($A * $B) / ($l * $dy);
+$qo = (4 * $A * $B * 2 * $d) / (M_PI * $l * $dy);
+
+$ev = $d / $B;
+$eg = $d / $A;
+
+$ph = (M_PI * $dy * $dp * $gamma) / 4;
+$pt = (4 * $A * $B * 2 * $d * $ph) / (M_PI * pow($d, 2) * $l);
+
+// 5. РАСЧЁТ ПОВЕРХНОСТНОЙ ПЛОТНОСТИ
+$p1 = 0; $p2 = 0; $p3 = 0;
+
+if ($weaving === 'cool') {
+    $p1 = pow(10, -4) * $pg * $pv * $l * $T;
+} elseif ($weaving === 'plated') {
+    $dyg = 0.0357 * sqrt($Tg / $gamma);
+    $dpg = 0.0357 * sqrt($Tg / $delta);
+    $dg  = ($dyg + $dpg) / 2;
+    $lg = 1.57 * 4 * $dg + 2 * 0.865 * 4 * $dg + M_PI * $dg;
+    $p2 = pow(10, -4) * $pg * $pv * ($lg * $Tg + $l * $T);
+} elseif ($weaving === 'plush') {
+    $ds = 2 * $d;
+    $dyg = 0.0357 * sqrt($Tg / $gamma);
+    $dpg = 0.0357 * sqrt($Tg / $delta);
+    $dg  = ($dyg + $dpg) / 2;
+    $lg1 = 1.57 * 4 * $dg + 2 * 0.865 * 4 * $dg + M_PI * $ds;
+    $lpl = $l + 2 * $V;
+    $p3 = pow(10, -4) * $pg * $pv * ($lg1 * $Tg + $lpl * $T);
+}
+
+// 6. ПОДГОТОВКА ДАННЫХ ДЛЯ БД И THREE.JS
+$user_id = $_SESSION['user_id'] ?? 0;
+
+$dbData = [
+    'user_id' => $user_id, 'weaving' => $weaving, 'type' => $type,
+    'T' => $T, 'Tg' => $Tg, 'V' => $V,
+    'dy' => $dy, 'dp' => $dp, 'd' => $d, 'l' => $l,
+    'pg' => $pg, 'pv' => $pv, 'c' => $c, 'p' => $p,
+    'ql' => $ql, 'qp' => $qp, 'qo' => $qo,
+    'ev' => $ev, 'eg' => $eg, 'ph' => $ph, 'pt' => $pt,
+    'p1' => $p1, 'p2' => $p2, 'p3' => $p3
+];
+
+$threeJsData = [
+    'geometry' => ['d' => round($d, 4), 'A' => round($A, 4), 'B' => round($B, 4), 'l' => round($l, 4)],
+    'params' => ['weaving' => $weaving, 'type' => $type, 'T' => $T, 'Tg' => $Tg, 'V' => $V],
+    'results' => ['pg' => round($pg, 2), 'pv' => round($pv, 2), 'p1' => round($p1, 4), 'p2' => round($p2, 4), 'p3' => round($p3, 4)]
+];
+
+$_SESSION['threejs_data'] = $threeJsData;
+
+// 7. СОХРАНЕНИЕ В БД
+$stmt = $conn->prepare("
+INSERT INTO calculations (user_id, weaving, type, T, Tg, V, dy, dp, d, l, pg, pv, c, p, ql, qp, qo, ev, eg, ph, pt, p1, p2, p3)
+VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+");
+
+$stmt->bind_param(
+    "iss" . str_repeat("d", 21),
+    $dbData['user_id'], $dbData['weaving'], $dbData['type'],
+    $dbData['T'], $dbData['Tg'], $dbData['V'],
+    $dbData['dy'], $dbData['dp'], $dbData['d'], $dbData['l'],
+    $dbData['pg'], $dbData['pv'], $dbData['c'], $dbData['p'],
+    $dbData['ql'], $dbData['qp'], $dbData['qo'],
+    $dbData['ev'], $dbData['eg'],
+    $dbData['ph'], $dbData['pt'],
+    $dbData['p1'], $dbData['p2'], $dbData['p3']
+);
+$stmt->execute();
+?>
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Результаты расчёта</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .result-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 15px; margin: 20px 0; }
+        .result-block { background: #f8f9fa; padding: 15px; border-radius: 8px; border-left: 4px solid #4CAF50; }
+        .result-block h4 { margin: 0 0 10px 0; color: #333; }
+        .result-block p { margin: 5px 0; font-size: 14px; }
+        .highlight { font-weight: bold; color: #2196F3; }
+        .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 25px; }
+        .btn { padding: 10px 20px; border-radius: 6px; text-decoration: none; font-weight: 500; transition: 0.2s; display: inline-block; }
+        .btn-primary { background: #4CAF50; color: white; }
+        .btn-primary:hover { background: #45a049; }
+        .btn-secondary { background: #2196F3; color: white; }
+        .btn-secondary:hover { background: #1976D2; }
+        .btn-3d { background: linear-gradient(135deg, #9C27B0, #673AB7); color: white; }
+        .btn-3d:hover { background: linear-gradient(135deg, #7B1FA2, #512DA8); transform: translateY(-2px); }
+        .json-preview { background: #2d2d2d; color: #f8f8f2; padding: 15px; border-radius: 8px; font-family: monospace; font-size: 12px; display: none; overflow-x: auto; }
+        .toggle-json { color: #666; cursor: pointer; font-size: 13px; margin-top: 10px; display: inline-block; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h2>Результаты расчёта</h2>
+    <div class="result">
+        <p><strong>Переплетение:</strong> <?= getWeavingName($weaving) ?></p>
+        <p><strong>Тип нити:</strong> <?= $typeName ?></p>
+        <p><strong>Линейная плотность (T):</strong> <?= $T ?> текс</p>
+    </div>
+
+    <div class="result-grid">
+        <div class="result-block">
+            <h4>Геометрия петли</h4>
+            <p>Условный диаметр (d<sub>y</sub>): <span class="highlight"><?= number_format($dy, 4) ?> мм</span></p>
+            <p>Расчётный диаметр (d<sub>p</sub>): <span class="highlight"><?= number_format($dp, 4) ?> мм</span></p>
+            <p>Средний диаметр (d): <span class="highlight"><?= number_format($d, 4) ?> мм</span></p>
+            <p>Длина нити в петле (l): <span class="highlight"><?= number_format($l, 4) ?> мм</span></p>
+        </div>
+        <div class="result-block">
+            <h4>Плотности</h4>
+            <p>Плотность гориз. (P<sub>г</sub>): <span class="highlight"><?= number_format($pg, 2) ?></span></p>
+            <p>Плотность верт. (P<sub>в</sub>): <span class="highlight"><?= number_format($pv, 2) ?></span></p>
+            <p>Коэфф. соотношения: <span class="highlight"><?= number_format($c, 3) ?></span></p>
+        </div>
+        <div class="result-block">
+            <h4>Модули</h4>
+            <p>Линейный (σ<sub>л</sub>): <span class="highlight"><?= number_format($ql, 2) ?></span></p>
+            <p>Поверхностный (σ<sub>п</sub>): <span class="highlight"><?= number_format($qp, 4) ?></span></p>
+            <p>Объёмный (σ<sub>о</sub>): <span class="highlight"><?= number_format($qo, 4) ?></span></p>
+        </div>
+        <div class="result-block">
+            <h4>Рыхлость</h4>
+            <p>Заполнение верт.: <span class="highlight"><?= number_format($ev, 3) ?></span></p>
+            <p>Заполнение гор.: <span class="highlight"><?= number_format($eg, 3) ?></span></p>
+            <p>Рыхлость нити: <span class="highlight"><?= number_format($ph, 4) ?></span></p>
+            <p>Рыхлость трикотажа: <span class="highlight"><?= number_format($pt, 4) ?></span></p>
+        </div>
+    </div>
+
+    <div class="result-block" style="border-left-color: #2196F3;">
+        <h4>Поверхностная плотность</h4>
+        <?php if ($weaving === 'cool'): ?>
+            <p>Кулирная (PP<sub>1</sub>): <span class="highlight"><?= number_format($p1, 4) ?> г/м²</span></p>
+        <?php elseif ($weaving === 'plated'): ?>
+            <p>Платированная (PP<sub>2</sub>): <span class="highlight"><?= number_format($p2, 4) ?> г/м²</span></p>
+        <?php elseif ($weaving === 'plush'): ?>
+            <p>Плюшевая (PP<sub>3</sub>): <span class="highlight"><?= number_format($p3, 4) ?> г/м²</span></p>
+        <?php endif; ?>
+    </div>
+
+    <div class="actions">
+        <a href="project2.html" class="btn btn-primary">Новый расчёт</a>
+        <a href="history.php" class="btn btn-secondary">История</a>
+        <a href="visualize.html" class="btn btn-3d">3D-визуализация</a>
+    </div>
+
+    <div class="toggle-json" onclick="toggleJson()">Показать JSON (Three.js)</div>
+    <pre class="json-preview" id="jsonPreview"><?= htmlspecialchars(json_encode($threeJsData, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)) ?></pre>
+</div>
+
+<script>
+function toggleJson() {
+    const el = document.getElementById('jsonPreview');
+    el.style.display = el.style.display === 'block' ? 'none' : 'block';
+}
+</script>
+</body>
+</html>
+
+register.php
+
+<?php
+include 'db.php';
+
+$message = "";
+$messageType = "";
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['register'])) {
+    $username = trim($_POST['username'] ?? '');
+    $password = $_POST['password'] ?? '';
+    
+    $errors = [];
+    
+    if (empty($username)) {
+        $errors[] = "Введите логин";
+    } elseif (strlen($username) < 3) {
+        $errors[] = "Логин должен содержать минимум 3 символа";
+    } elseif (!preg_match('/^[a-zA-Z0-9_а-яА-ЯёЁ]+$/', $username)) {
+        $errors[] = "Логин может содержать только буквы, цифры и подчёркивание";
+    }
+    
+    if (empty($password)) {
+        $errors[] = "Введите пароль";
+    } elseif (strlen($password) < 6) {
+        $errors[] = "Пароль должен содержать минимум 6 символов";
+    }
+    if (!empty($errors)) {
+        $message = "Ошибка " . implode("; ", $errors);
+        $messageType = "error";
+        
+    } else {
+        $stmt = $conn->prepare("SELECT id FROM users WHERE username = ?");
+        if (!$stmt) {
+            die("Ошибка подготовки запроса: " . $conn->error);
+        }
+        
+        $stmt->bind_param("s", $username);
+        $stmt->execute();
+        $result = $stmt->get_result();
+        
+        if ($result->num_rows > 0) {
+            $message = "Пользователь с таким логином уже существует";
+            $messageType = "error";
+        } else {
+            $hashedPassword = password_hash($password, PASSWORD_DEFAULT);
+            
+            $stmt = $conn->prepare("INSERT INTO users (username, password) VALUES (?, ?)");
+            if (!$stmt) {
+                $message = "Ошибка базы данных: " . $conn->error;
+                $messageType = "error";
+            } else {
+                $stmt->bind_param("ss", $username, $hashedPassword);
+                
+                if ($stmt->execute()) {
+                    $message = "Регистрация успешна! <a href='index.html'>Войти</a>";
+                    $messageType = "success";
+                } else {
+                    $message = "Ошибка при сохранении: " . $stmt->error;
+                    $messageType = "error";
+                }
+            }
+            $stmt->close();
+        }
+        $stmt->close();
+    }
+}
+?>
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Регистрация</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .auth-container {
+            max-width: 400px;
+            margin: 60px auto;
+            padding: 30px;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+        }
+        .auth-container h2 {
+            text-align: center;
+            margin-bottom: 25px;
+            color: #333;
+        }
+        .form-group {
+            margin-bottom: 20px;
+        }
+        .form-group label {
+            display: block;
+            margin-bottom: 6px;
+            font-weight: 500;
+            color: #555;
+        }
+        .form-group input {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 14px;
+            box-sizing: border-box;
+            transition: border-color 0.2s;
+        }
+        .form-group input:focus {
+            outline: none;
+            border-color: #4CAF50;
+        }
+        .form-hint {
+            font-size: 12px;
+            color: #888;
+            margin-top: 4px;
+        }
+        .btn-submit {
+            width: 100%;
+            padding: 12px;
+            background: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .btn-submit:hover {
+            background: #45a049;
+        }
+        .message {
+            padding: 12px 15px;
+            margin-bottom: 20px;
+            border-radius: 8px;
+            font-size: 14px;
+        }
+        .message.error {
+            background: #ffebee;
+            color: #c62828;
+            border: 1px solid #ef9a9a;
+        }
+        .message.success {
+            background: #e8f5e9;
+            color: #2e7d32;
+            border: 1px solid #a5d6a7;
+        }
+        .auth-links {
+            text-align: center;
+            margin-top: 20px;
+            font-size: 14px;
+        }
+        .auth-links a {
+            color: #2196F3;
+            text-decoration: none;
+        }
+        .auth-links a:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+
+<div class="auth-container">
+    <h2>Регистрация</h2>
+    <?php if ($message): ?>
+        <div class="message <?= $messageType ?>">
+            <?= $messageType === 'success' ? $message : htmlspecialchars($message) ?>
+        </div>
+    <?php endif; ?>
+    <form method="POST" action="register.php">
+        <div class="form-group">
+            <label for="username">Логин</label>
+            <input 
+                type="text" 
+                id="username" 
+                name="username" 
+                placeholder="Введите логин" 
+                required 
+                minlength="3"
+                pattern="[a-zA-Z0-9_а-яА-ЯёЁ]+"
+                value="<?= isset($_POST['username']) ? htmlspecialchars($_POST['username']) : '' ?>"
+            >
+            <div class="form-hint">3–20 символов, буквы, цифры, _</div>
+        </div>
+        <div class="form-group">
+            <label for="password">Пароль</label>
+            <input 
+                type="password" 
+                id="password" 
+                name="password" 
+                placeholder="Минимум 6 символов" 
+                required 
+                minlength="6"
+            >
+            <div class="form-hint">Используйте надёжный пароль</div>
+        </div>
+        <button type="submit" name="register" class="btn-submit">Создать аккаунт</button>
+    </form>
+    <div class="auth-links">
+        Уже есть аккаунт? <a href="index.html">Войти</a>
+    </div>
+</div>
+</body>
+</html>
+
+
+style.css
+
+body {
+    margin: 0;
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: linear-gradient(135deg, #cfd9df, #e2ebf0);
+}
+.container {
+    width: 90%;
+    max-width: 900px;
+    margin: 40px auto;
+    background: white;
+    padding: 25px;
+    border-radius: 15px;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+}
+h1, h2 {
+    text-align: center;
+    color: #333;
+}
+form {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+}
+input, select {
+    width: 100%;
+    padding: 12px;
+    border-radius: 8px;
+    border: 1px solid #ccc;
+    font-size: 14px;
+    box-sizing: border-box;
+}
+button {
+    padding: 12px;
+    border: none;
+    border-radius: 10px;
+    background: #4CAF50;
+    color: white;
+    font-size: 16px;
+    cursor: pointer;
+    transition: 0.3s;
+}
+button:hover {
+    background: #45a049;
+}
+.result {
+    margin-top: 20px;
+    padding: 15px;
+    background: #f4f6f8;
+    border-radius: 10px;
+}
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 20px;
+}
+th, td {
+    padding: 10px;
+    border-bottom: 1px solid #ddd;
+    text-align: center;
+}
+th {
+    background: #4CAF50;
+    color: white;
+}
+a {
+    display: inline-block;
+    margin-top: 15px;
+    text-decoration: none;
+    color: white;
+    background: #2196F3;
+    padding: 10px 15px;
+    border-radius: 8px;
+}
+.auth-links a {
+    color: #fff;
+    padding: 10px 30px;
+    margin-left: 20px;
+}
+a:hover {
+    background: #1976D2;
+}
+#tg_block, #v_block {
+    display: none;
+    width: 100%;
+}
+.history-title {
+    text-align: center;
+    margin-bottom: 20px;
+}
+.card {
+    background: white;
+    padding: 20px;
+    border-radius: 15px;
+    margin-bottom: 20px;
+    box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+    transition: 0.3s;
+}
+.card:hover {
+    transform: translateY(-3px);
+}
+.block {
+    margin-bottom: 15px;
+    padding: 10px;
+    background: #f4f6f8;
+    border-radius: 10px;
+}
+.block-title {
+    font-weight: bold;
+    margin-bottom: 5px;
+    color: #333;
+}
+.divider {
+    height: 1px;
+    background: #ddd;
+    margin: 10px 0;
+}
+.actions {
+    margin-top: 10px;
+}
+.actions a {
+    margin-right: 10px;
+    padding: 8px 12px;
+    background: #2196F3;
+    color: white;
+    border-radius: 6px;
+    text-decoration: none;
+}
+.actions a:hover {
+    background: #1976D2;
+}
+
+visualize.html
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Визуализация трикотажа</title>
+    <style>
+        body {
+            margin: 0;
+            font-family: 'Segoe UI', Arial, sans-serif;
+            overflow: hidden;
+            background: linear-gradient(135deg, #cfd9df, #e2ebf0);
+        }
+        #info {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background: rgba(255, 255, 255, 0.9);
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            max-width: 320px;
+            pointer-events: none;
+            z-index: 10;
+        }
+        #info h3 { margin: 0 0 10px 0; color: #333; font-size: 16px; }
+        #info p { margin: 5px 0; font-size: 14px; }
+
+        #loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 22px;
+            color: #4CAF50;
+            background: rgba(0,0,0,0.7);
+            padding: 10px 20px;
+            border-radius: 30px;
+            z-index: 20;
+            font-weight: bold;
+        }
+
+        .back-button {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            padding: 10px 20px;
+            background: #4CAF50;
+            color: white;
+            text-decoration: none;
+            border-radius: 5px;
+            transition: 0.3s;
+            z-index: 20;
+        }
+        .back-button:hover { background: #45a049; }
+
+        /* Панель: только Смещение нечётных рядов */
+        #offset-panel {
+
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: rgba(255, 255, 255, 0.95);
+            padding: 14px 16px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.15);
+            z-index: 10;
+            width: 260px;
+            font-family: 'Segoe UI', Arial, sans-serif;
+            font-size: 13px;
+        }
+        #offset-panel h4 {
+            margin: 0 0 12px 0;
+            color: #333;
+            font-size: 13px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            border-bottom: 1px solid #eee;
+            padding-bottom: 6px;
+        }
+        .ctrl-row {
+            display: grid;
+            grid-template-columns: 120px 1fr 70px;
+            gap: 8px;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        .ctrl-row label { color: #555; white-space: nowrap; }
+        .ctrl-row input[type=range] { width: 100%; accent-color: #4CAF50; }
+        .ctrl-row input[type=number] {
+            padding: 2px 4px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            font-size: 12px;
+            text-align: center;
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        #panel-apply {
+            width: 100%;
+            margin-top: 8px;
+            padding: 7px;
+            background: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 600;
+            transition: background 0.2s;
+        }
+        #panel-apply:hover { background: #43a047; }
+
+        #panel-reset {
+            width: 100%;
+            margin-top: 4px;
+            padding: 5px;
+            background: #f5f5f5;
+            color: #555;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 12px;
+            transition: background 0.2s;
+        }
+        #panel-reset:hover { background: #e0e0e0; }
+
+        .ctrl-row.small {
+            grid-template-columns: 150px 1fr 70px;
+        }
+
+        #toggle-offset-panel {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            z-index: 30;
+            padding: 8px 12px;
+            border: none;
+            border-radius: 6px;
+            background: rgba(76, 175, 80, 0.95);
+            color: #fff;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 600;
+            transition: background 0.2s, transform 0.05s;
+        }
+        #toggle-offset-panel:hover { background: rgba(69, 160, 73, 0.98); }
+        #toggle-offset-panel:active { transform: translateY(1px); }
+    </style>
+</head>
+<body>
+
+    <div id="loading">Загрузка 3D модели...</div>
+
+
+    <div id="info">
+        <h3>Параметры модели</h3>
+        <div id="params"></div>
+    </div>
+
+    <a href="project2.html" class="back-button">Назад к калькулятору</a>
+
+    <button id="toggle-offset-panel" type="button" title="Скрыть/показать панель">Скрыть</button>
+
+    <div id="offset-panel">
+        <h4>Смещение рядов</h4>
+
+
+
+        <div class="ctrl-row small" style="grid-template-columns: 110px 1fr 70px; margin-top: 10px;">
+            <label style="color:#555;">Cam X:</label>
+            <input type="range" id="sl-camx" min="-50" max="50" step="0.01" value="0">
+            <input type="number" id="num-camx" min="-50" max="50" step="0.01" value="0">
+        </div>
+
+        <div class="ctrl-row small" style="grid-template-columns: 110px 1fr 70px;">
+            <label style="color:#555;">Cam Y:</label>
+            <input type="range" id="sl-camy" min="-50" max="50" step="0.01" value="5">
+            <input type="number" id="num-camy" min="-50" max="50" step="0.01" value="5">
+        </div>
+
+        <div class="ctrl-row small" style="grid-template-columns: 110px 1fr 70px;">
+            <label style="color:#555;">Cam Z:</label>
+            <input type="range" id="sl-camz" min="-50" max="200" step="0.01" value="45">
+            <input type="number" id="num-camz" min="-50" max="200" step="0.01" value="45">
+        </div>
+
+        <div class="ctrl-row" style="margin-bottom: 8px;">
+            <label style="color:#555;">Текущая камера:</label>
+            <div id="cam-pos" style="font-size:12px;color:#333;">(0, 5, 45)</div>
+            <div></div>
+        </div>
+
+        <div class="ctrl-row">
+            <label>Z-глубина:</label>
+            <input type="range" id="sl-depth" min="-2" max="2" step="0.01" value="0.28">
+            <input type="number" id="num-depth" min="-2" max="2" step="0.01" value="0.28">
+        </div>
+
+        <div class="ctrl-row">
+            <label>X (влево/вправо):</label>
+            <input type="range" id="sl-x" min="-2" max="2" step="0.01" value="0">
+            <input type="number" id="num-x" min="-2" max="2" step="0.01" value="0">
+        </div>
+
+        <div class="ctrl-row">
+            <label>Y (вверх/вниз):</label>
+            <input type="range" id="sl-y" min="-2" max="2" step="0.01" value="1.71">
+            <input type="number" id="num-y" min="-2" max="2" step="0.01" value="1.71">
+        </div>
+
+        <div class="ctrl-row">
+            <label>Y-зазор:</label>
+            <input type="range" id="sl-gap" min="-1" max="2" step="0.01" value="0.3">
+            <input type="number" id="num-gap" min="-1" max="2" step="0.01" value="0.3">
+        </div>
+
+        <div class="ctrl-row">
+            <label>Нижний ряд Z:</label>
+            <input type="range" id="sl-bottomz" min="-2" max="2" step="0.01" value="0.5">
+            <input type="number" id="num-bottomz" min="-2" max="2" step="0.01" value="0.5">
+        </div>
+
+        <div class="ctrl-row small">
+            <label>PAIR_SPACING_MULTIPLIER:</label>
+            <input type="range" id="sl-pair" min="-100" max="100" step="0.1" value="-0.2">
+            <input type="number" id="num-pair" min="-100" max="100" step="0.1" value="-0.2">
+        </div>
+
+        <div class="ctrl-row small">
+            <label>PAIR_OFFSET_Z (мм):</label>
+            <input type="range" id="sl-pairz" min="0" max="10" step="0.1" value="2.0">
+            <input type="number" id="num-pairz" min="0" max="10" step="0.1" value="2.0">
+        </div>
+
+
+        <button id="panel-apply">Применить</button>
+        <button id="panel-reset">Сброс</button>
+    </div>
+
+
+    <script>
+        const defaults = {
+            depth: -1.24,
+            offsetX: 0,
+            offsetY: 0.73,
+            gapY: 0.3,
+            bottomZ: 0.5,
+            pairSpacingMultiplier: 1,
+            pairOffsetZ: 2.0,  // ← было 0
+        };
+
+        const offsetControls = [
+            ['sl-depth', 'num-depth', defaults.depth],
+            ['sl-x', 'num-x', defaults.offsetX],
+            ['sl-y', 'num-y', defaults.offsetY],
+            ['sl-gap', 'num-gap', defaults.gapY],
+            ['sl-bottomz', 'num-bottomz', defaults.bottomZ],
+            ['sl-pair', 'num-pair', defaults.pairSpacingMultiplier],
+            ['sl-pairz', 'num-pairz', defaults.pairOffsetZ],
+        ];
+
+
+
+        offsetControls.forEach(([slId, numId]) => {
+            const sl = document.getElementById(slId);
+            const num = document.getElementById(numId);
+            sl.addEventListener('input', () => { num.value = sl.value; });
+            num.addEventListener('input', () => { sl.value = num.value; });
+        });
+
+        // ===== Camera controls =====
+        const camControls = [
+            ['sl-camx', 'num-camx'],
+            ['sl-camy', 'num-camy'],
+            ['sl-camz', 'num-camz'],
+        ];
+
+        camControls.forEach(([slId, numId]) => {
+            const sl = document.getElementById(slId);
+            const num = document.getElementById(numId);
+            sl.addEventListener('input', () => {
+                num.value = sl.value;
+                window.__setCameraFromUI && window.__setCameraFromUI();
+            });
+            num.addEventListener('input', () => {
+                sl.value = num.value;
+                window.__setCameraFromUI && window.__setCameraFromUI();
+            });
+        });
+
+        document.getElementById('panel-apply').addEventListener('click', () => {
+            const [depth, offsetX, offsetY, gapY, bottomZ, pairSpacingMultiplier, pairOffsetZ] = offsetControls.map(
+                ([, numId]) => parseFloat(document.getElementById(numId).value) || 0
+            );
+
+            if (typeof window.rebuildWithOffset === 'function') {
+                window.rebuildWithOffset({ depth, offsetX, offsetY, gapY, bottomZ, pairSpacingMultiplier, pairOffsetZ });
+            }
+
+
+        });
+
+        document.getElementById('panel-reset').addEventListener('click', () => {
+            offsetControls.forEach(([slId, numId, def]) => {
+                document.getElementById(slId).value = def;
+                document.getElementById(numId).value = def;
+            });
+
+            if (typeof window.rebuildWithOffset === 'function') {
+                window.rebuildWithOffset({
+                    depth: defaults.depth,
+                    offsetX: defaults.offsetX,
+                    offsetY: defaults.offsetY,
+                    gapY: defaults.gapY,
+                    bottomZ: defaults.bottomZ,
+                    pairSpacingMultiplier: defaults.pairSpacingMultiplier,
+                    pairOffsetZ: defaults.pairOffsetZ
+                });
+            }
+        });
+
+        // ===== Toggle: скрыть/показать панель "Смещение рядов" =====
+        const toggleOffsetBtn = document.getElementById('toggle-offset-panel');
+        const offsetPanel = document.getElementById('offset-panel');
+
+        function syncToggleButton() {
+            if (!toggleOffsetBtn || !offsetPanel) return;
+            const isHidden = offsetPanel.style.display === 'none';
+            toggleOffsetBtn.textContent = isHidden ? 'Показать' : 'Скрыть';
+        }
+
+        if (toggleOffsetBtn && offsetPanel) {
+            // начальное состояние
+            syncToggleButton();
+
+            toggleOffsetBtn.addEventListener('click', () => {
+                const isHidden = offsetPanel.style.display === 'none';
+                offsetPanel.style.display = isHidden ? '' : 'none';
+                syncToggleButton();
+            });
+        }
+
+    </script>
+
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+            }
+        }
+    </script>
+    <script type="module" src="visualize.js"></script>
+</body>
+</html>
+
+
+
+visualize.js
+
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const VISUAL_SCALE = 50;
+
+let ROW_DEPTH_OFFSET = 0.28;
+let ROW_OFFSET_X = 0.0;
+let ROW_OFFSET_Y = 1.71;
+let ROW_GAP_Y = 0.3;
+let ROW_BOTTOM_Z = 0.5;
+
+let PAIR_SPACING_MULTIPLIER = -0.2;
+let PAIR_OFFSET_Z = 2.7;
+
+let FABRIC_ROT_X = 0;
+let FABRIC_ROT_Y = 0;
+let FABRIC_ROT_Z = 0;
+
+let scene, camera, renderer, controls;
+let currentStructure = null;
+let animationId = null;
+let lastFabricParams = null;
+
+// ============================================================================
+// УЛУЧШЕННЫЕ ТЕКСТУРЫ ДЛЯ 16 ТИПОВ ПРЯЖИ
+// ============================================================================
+
+function createYarnTexture(type, colorHex) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1024;
+    canvas.height = 1024;
+    const ctx = canvas.getContext('2d');
+    
+    const baseColor = new THREE.Color(colorHex);
+    ctx.fillStyle = `rgb(${Math.floor(baseColor.r * 255)}, ${Math.floor(baseColor.g * 255)}, ${Math.floor(baseColor.b * 255)})`;
+    ctx.fillRect(0, 0, 1024, 1024);
+    
+    switch(type) {
+        case 'option1':  addCottonTexture(ctx, 1024, 1024, baseColor); break;
+        case 'option2':  addWoolTexture(ctx, 1024, 1024, baseColor); break;
+        case 'option3':  addPANTexture(ctx, 1024, 1024, baseColor); break;
+        case 'option4':  addViscoseTexture(ctx, 1024, 1024, baseColor); break;
+        case 'option5':  addCuprammoniumTexture(ctx, 1024, 1024, baseColor); break;
+        case 'option6':  addAcetateTexture(ctx, 1024, 1024, baseColor); break;
+        case 'option7':  addPolyamideTexture(ctx, 1024, 1024, baseColor); break;
+        case 'option8':  addPolyesterTexture(ctx, 1024, 1024, baseColor); break;
+        case 'option9':  addTriacetateTexture(ctx, 1024, 1024, baseColor); break;
+        case 'option10': addPANFiberTexture(ctx, 1024, 1024, baseColor); break;
+        case 'option11': addPolyurethaneTexture(ctx, 1024, 1024, baseColor); break;
+        case 'option12': addPolypropyleneTexture(ctx, 1024, 1024, baseColor); break;
+        case 'option13': addPVCTexture(ctx, 1024, 1024, baseColor); break;
+        case 'option14': addSpandexTexture(ctx, 1024, 1024, baseColor); break;
+        case 'option15': addTexturedElasticTexture(ctx, 1024, 1024, baseColor); break;
+        case 'option16': addTexturedPolyesterTexture(ctx, 1024, 1024, baseColor); break;
+        default:         addCottonTexture(ctx, 1024, 1024, baseColor);
+    }
+    
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.wrapT = THREE.RepeatWrapping;
+    texture.repeat.set(8, 4);
+    texture.anisotropy = 8;
+    
+    return texture;
+}
+
+function addCottonTexture(ctx, width, height, baseColor) {
+    addFiberNoise(ctx, width, height, baseColor, 0.25, 3);
+    addFineLines(ctx, width, height, 0.35, 2);
+    addMicroDetails(ctx, width, height);
+}
+
+function addWoolTexture(ctx, width, height, baseColor) {
+    addFiberNoise(ctx, width, height, baseColor, 0.35, 6);
+    addWoolFibers(ctx, width, height, baseColor, 0.6);
+    addIrregularities(ctx, width, height, 0.3);
+    addWoolCurl(ctx, width, height);
+}
+
+function addPANTexture(ctx, width, height, baseColor) {
+    addSmoothSurface(ctx, width, height, baseColor, 0.10);
+    addFineLines(ctx, width, height, 0.20, 2);
+    addMicroDetails(ctx, width, height);
+}
+
+function addViscoseTexture(ctx, width, height, baseColor) {
+    addSemiGloss(ctx, width, height, baseColor, 0.3);
+    addSubtleSheen(ctx, width, height, 0.15);
+    addFineLines(ctx, width, height, 0.15, 1);
+}
+
+function addCuprammoniumTexture(ctx, width, height, baseColor) {
+    addHighGloss(ctx, width, height, baseColor, 0.4);
+    addSilkLikeSheen(ctx, width, height, 0.2);
+    addFineLines(ctx, width, height, 0.10, 1);
+}
+
+function addAcetateTexture(ctx, width, height, baseColor) {
+    addGlossySurface(ctx, width, height, baseColor, 0.35);
+    addFineLines(ctx, width, height, 0.20, 2);
+}
+
+function addPolyamideTexture(ctx, width, height, baseColor) {
+    addSmoothSurface(ctx, width, height, baseColor, 0.10);
+    addSyntheticLines(ctx, width, height, 0.20);
+    addMicroDetails(ctx, width, height);
+}
+
+function addPolyesterTexture(ctx, width, height, baseColor) {
+    addSmoothSurface(ctx, width, height, baseColor, 0.12);
+    addFineLines(ctx, width, height, 0.25, 2);
+    addMicroDetails(ctx, width, height);
+}
+
+function addTriacetateTexture(ctx, width, height, baseColor) {
+    addHighGloss(ctx, width, height, baseColor, 0.35);
+    addSubtleSheen(ctx, width, height, 0.15);
+    addFineLines(ctx, width, height, 0.12, 1);
+}
+
+function addPANFiberTexture(ctx, width, height, baseColor) {
+    addSmoothSurface(ctx, width, height, baseColor, 0.10);
+    addFineLines(ctx, width, height, 0.20, 2);
+}
+
+function addPolyurethaneTexture(ctx, width, height, baseColor) {
+    addElasticSurface(ctx, width, height, baseColor, 0.12);
+    addSubtleSheen(ctx, width, height, 0.15);
+    addFineLines(ctx, width, height, 0.10, 1);
+}
+
+function addPolypropyleneTexture(ctx, width, height, baseColor) {
+    addSmoothSurface(ctx, width, height, baseColor, 0.10);
+    addFineLines(ctx, width, height, 0.20, 2);
+}
+
+function addPVCTexture(ctx, width, height, baseColor) {
+    addPlasticSurface(ctx, width, height, baseColor, 0.12);
+    addFineLines(ctx, width, height, 0.25, 2);
+}
+
+function addSpandexTexture(ctx, width, height, baseColor) {
+    addElasticSurface(ctx, width, height, baseColor, 0.10);
+    addHighGloss(ctx, width, height, baseColor, 0.25);
+    addFineLines(ctx, width, height, 0.10, 1);
+}
+
+function addTexturedElasticTexture(ctx, width, height, baseColor) {
+    addFiberNoise(ctx, width, height, baseColor, 0.30, 5);
+    addBulkTexture(ctx, width, height, baseColor, 0.4);
+    addCrimpEffect(ctx, width, height, 0.3);
+    addWoolFibers(ctx, width, height, baseColor, 0.3);
+}
+
+function addTexturedPolyesterTexture(ctx, width, height, baseColor) {
+    addFiberNoise(ctx, width, height, baseColor, 0.25, 4);
+    addBulkTexture(ctx, width, height, baseColor, 0.35);
+    addFineLines(ctx, width, height, 0.25, 2);
+    addMicroDetails(ctx, width, height);
+}
+
+// ============================================================================
+// ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ
+// ============================================================================
+
+function addMicroDetails(ctx, width, height) {
+    const imageData = ctx.getImageData(0, 0, width, height);
+    const data = imageData.data;
+    
+    for (let y = 0; y < height; y += 2) {
+        for (let x = 0; x < width; x += 2) {
+            const i = (y * width + x) * 4;
+            const value = Math.sin(x * 0.3 + y * 0.15) * 20 + Math.cos(x * 0.1 - y * 0.2) * 15;
+            data[i] = Math.max(0, Math.min(255, data[i] + value));
+            data[i+1] = Math.max(0, Math.min(255, data[i+1] + value * 0.8));
+            data[i+2] = Math.max(0, Math.min(255, data[i+2] + value * 0.5));
+        }
+    }
+    ctx.putImageData(imageData, 0, 0);
+}
+
+function addWoolCurl(ctx, width, height) {
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.10)';
+    ctx.lineWidth = 1.5;
+    
+    for (let i = 0; i < width * 0.15; i++) {
+        const x = Math.random() * width;
+        const y = Math.random() * height;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        const segments = 15 + Math.random() * 20;
+        for (let t = 0; t < segments; t++) {
+            ctx.lineTo(
+                x + t * 2 + Math.sin(t * 0.5 + i) * 5,
+                y + Math.sin(t * 0.3 + i * 0.7) * 4
+            );
+        }
+        ctx.stroke();
+    }
+}
+
+function addFiberNoise(ctx, width, height, baseColor, intensity, grainSize) {
+    const imageData = ctx.getImageData(0, 0, width, height);
+    const data = imageData.data;
+    
+    for (let i = 0; i < data.length; i += 4) {
+        const noise = (Math.random() - 0.5) * intensity * 255;
+        data[i] = Math.max(0, Math.min(255, data[i] + noise));
+        data[i+1] = Math.max(0, Math.min(255, data[i+1] + noise));
+        data[i+2] = Math.max(0, Math.min(255, data[i+2] + noise));
+    }
+    ctx.putImageData(imageData, 0, 0);
+}
+
+function addFineLines(ctx, width, height, opacity, lineWidth) {
+    ctx.strokeStyle = `rgba(255, 255, 255, ${opacity})`;
+    ctx.lineWidth = lineWidth;
+    
+    const step = 5 + Math.random() * 3;
+    for (let y = 0; y < height; y += step) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(width, y);
+        ctx.stroke();
+    }
+}
+
+function addWoolFibers(ctx, width, height, baseColor, density) {
+    ctx.strokeStyle = `rgba(255, 255, 255, ${density * 0.35})`;
+    ctx.lineWidth = 1.5;
+    
+    for (let i = 0; i < width * height * density * 0.0015; i++) {
+        const x = Math.random() * width;
+        const y = Math.random() * height;
+        const length = Math.random() * 30 + 10;
+        const angle = Math.random() * Math.PI * 2;
+        
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + Math.cos(angle) * length, y + Math.sin(angle) * length);
+        ctx.stroke();
+    }
+}
+
+function addIrregularities(ctx, width, height, density) {
+    for (let i = 0; i < width * height * density * 0.0002; i++) {
+        const x = Math.random() * width;
+        const y = Math.random() * height;
+        const radius = Math.random() * 4 + 1;
+        
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(0, 0, 0, ${0.15 + Math.random() * 0.2})`;
+        ctx.fill();
+    }
+}
+
+function addSmoothSurface(ctx, width, height, baseColor, roughness) {
+    const gradient = ctx.createLinearGradient(0, 0, 0, height);
+    gradient.addColorStop(0, `rgba(255, 255, 255, ${roughness})`);
+    gradient.addColorStop(0.5, `rgba(255, 255, 255, ${roughness * 0.3})`);
+    gradient.addColorStop(1, `rgba(0, 0, 0, ${roughness * 0.5})`);
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, width, height);
+}
+
+function addSemiGloss(ctx, width, height, baseColor, intensity) {
+    const gradient = ctx.createLinearGradient(0, 0, width, height);
+    gradient.addColorStop(0, `rgba(255, 255, 255, ${intensity})`);
+    gradient.addColorStop(0.5, `rgba(255, 255, 255, ${intensity * 0.3})`);
+    gradient.addColorStop(1, `rgba(255, 255, 255, ${intensity * 0.5})`);
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, width, height);
+}
+
+function addHighGloss(ctx, width, height, baseColor, intensity) {
+    const gradient = ctx.createLinearGradient(0, 0, width, height);
+    gradient.addColorStop(0, `rgba(255, 255, 255, ${intensity})`);
+    gradient.addColorStop(0.3, `rgba(255, 255, 255, ${intensity * 0.6})`);
+    gradient.addColorStop(0.5, `rgba(255, 255, 255, ${intensity * 0.2})`);
+    gradient.addColorStop(1, `rgba(255, 255, 255, ${intensity * 0.4})`);
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, width, height);
+}
+
+function addGlossySurface(ctx, width, height, baseColor, intensity) {
+    addHighGloss(ctx, width, height, baseColor, intensity);
+}
+
+function addSubtleSheen(ctx, width, height, intensity) {
+    const gradient = ctx.createLinearGradient(0, 0, width, 0);
+    gradient.addColorStop(0, `rgba(255, 255, 255, 0)`);
+    gradient.addColorStop(0.5, `rgba(255, 255, 255, ${intensity})`);
+    gradient.addColorStop(1, `rgba(255, 255, 255, 0)`);
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, width, height * 0.6);
+}
+
+function addSilkLikeSheen(ctx, width, height, intensity) {
+    const gradient = ctx.createLinearGradient(0, 0, width, height);
+    gradient.addColorStop(0, `rgba(255, 255, 255, ${intensity})`);
+    gradient.addColorStop(0.5, `rgba(255, 255, 255, ${intensity * 0.2})`);
+    gradient.addColorStop(1, `rgba(255, 255, 255, ${intensity * 0.7})`);
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, width, height);
+}
+
+function addSyntheticLines(ctx, width, height, opacity) {
+    ctx.strokeStyle = `rgba(255, 255, 255, ${opacity})`;
+    ctx.lineWidth = 1.5;
+    
+    for (let y = 0; y < height; y += 6 + Math.random() * 4) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(width, y);
+        ctx.stroke();
+    }
+}
+
+function addElasticSurface(ctx, width, height, baseColor, roughness) {
+    addSmoothSurface(ctx, width, height, baseColor, roughness);
+    ctx.strokeStyle = `rgba(255, 255, 255, 0.06)`;
+    ctx.lineWidth = 1;
+    for (let y = 0; y < height; y += 3) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        for (let x = 0; x < width; x += 8) {
+            ctx.lineTo(x, y + Math.sin(x * 0.15 + y * 0.05) * 3);
+        }
+        ctx.stroke();
+    }
+}
+
+function addPlasticSurface(ctx, width, height, baseColor, roughness) {
+    addSmoothSurface(ctx, width, height, baseColor, roughness);
+    addHighGloss(ctx, width, height, baseColor, roughness * 2);
+}
+
+function addBulkTexture(ctx, width, height, baseColor, density) {
+    ctx.strokeStyle = `rgba(255, 255, 255, ${density * 0.25})`;
+    ctx.lineWidth = 2.5;
+    
+    for (let i = 0; i < width * height * density * 0.0008; i++) {
+        const x = Math.random() * width;
+        const y = Math.random() * height;
+        const length = Math.random() * 40 + 15;
+        const angle = Math.random() * Math.PI * 2;
+        
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + Math.cos(angle) * length, y + Math.sin(angle) * length);
+        ctx.stroke();
+    }
+}
+
+function addCrimpEffect(ctx, width, height, intensity) {
+    ctx.strokeStyle = `rgba(0, 0, 0, ${intensity * 0.12})`;
+    ctx.lineWidth = 1.5;
+    
+    for (let y = 0; y < height; y += 8) {
+        ctx.beginPath();
+        for (let x = 0; x < width; x += 4) {
+            const yOffset = Math.sin(x * 0.25 + y * 0.05) * 4 + Math.cos(x * 0.15) * 2;
+            if (x === 0) ctx.moveTo(x, y + yOffset);
+            else ctx.lineTo(x, y + yOffset);
+        }
+        ctx.stroke();
+    }
+}
+
+// ============================================================================
+// УЛУЧШЕННАЯ НОРМАЛЬНАЯ КАРТА
+// ============================================================================
+
+function createNormalMap(type) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 512;
+    const ctx = canvas.getContext('2d');
+    
+    const roughness = getRoughnessForType(type);
+    const intensity = Math.max(roughness * 2.5, 0.4);
+    
+    const imageData = ctx.createImageData(512, 512);
+    const data = imageData.data;
+    
+    for (let y = 0; y < 512; y++) {
+        for (let x = 0; x < 512; x++) {
+            const i = (y * 512 + x) * 4;
+            
+            const noise1 = Math.sin(x * 0.04 + y * 0.025) * 0.5 + 0.5;
+            const noise2 = Math.sin(x * 0.06 - y * 0.04) * 0.5 + 0.5;
+            const noise3 = Math.sin(x * 0.1 + y * 0.08) * 0.5 + 0.5;
+            const noise4 = (Math.random() - 0.5) * intensity * 0.5;
+            
+            const combined = (noise1 * 0.4 + noise2 * 0.3 + noise3 * 0.2 + noise4 * 0.1);
+            const nx = (combined - 0.5) * intensity * 1.2;
+            const ny = (combined * 0.7 - 0.35) * intensity * 1.0;
+            
+            data[i] = Math.max(0, Math.min(255, 128 + nx * 255));
+            data[i+1] = Math.max(0, Math.min(255, 128 + ny * 255));
+            data[i+2] = Math.max(0, Math.min(255, 128 + (nx + ny) * 0.6 * 255));
+            data[i+3] = 255;
+        }
+    }
+    
+    ctx.putImageData(imageData, 0, 0);
+    
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.wrapT = THREE.RepeatWrapping;
+    texture.repeat.set(6, 3);
+    texture.anisotropy = 4;
+    
+    return texture;
+}
+
+function getRoughnessForType(type) {
+    const roughnessMap = {
+        'option1': 0.45, 'option2': 0.65, 'option3': 0.20, 'option4': 0.25,
+        'option5': 0.18, 'option6': 0.20, 'option7': 0.15, 'option8': 0.18,
+        'option9': 0.18, 'option10': 0.20, 'option11': 0.22, 'option12': 0.15,
+        'option13': 0.20, 'option14': 0.12, 'option15': 0.55, 'option16': 0.50
+    };
+    return roughnessMap[type] || 0.30;
+}
+
+// ============================================================================
+// УЛУЧШЕННЫЕ ПАРАМЕТРЫ МАТЕРИАЛОВ
+// ============================================================================
+
+function getMaterialParamsForType(type) {
+    const paramsMap = {
+        'option1':  { roughness: 0.85, metalness: 0.0, normalScale: 0.70 },
+        'option2':  { roughness: 0.92, metalness: 0.0, normalScale: 0.85 },
+        'option3':  { roughness: 0.55, metalness: 0.05, normalScale: 0.55 },
+        'option4':  { roughness: 0.60, metalness: 0.08, normalScale: 0.60 },
+        'option5':  { roughness: 0.40, metalness: 0.10, normalScale: 0.50 },
+        'option6':  { roughness: 0.50, metalness: 0.08, normalScale: 0.55 },
+        'option7':  { roughness: 0.40, metalness: 0.05, normalScale: 0.50 },
+        'option8':  { roughness: 0.45, metalness: 0.05, normalScale: 0.55 },
+        'option9':  { roughness: 0.45, metalness: 0.10, normalScale: 0.55 },
+        'option10': { roughness: 0.42, metalness: 0.05, normalScale: 0.55 },
+        'option11': { roughness: 0.35, metalness: 0.08, normalScale: 0.50 },
+        'option12': { roughness: 0.40, metalness: 0.03, normalScale: 0.50 },
+        'option13': { roughness: 0.45, metalness: 0.05, normalScale: 0.55 },
+        'option14': { roughness: 0.30, metalness: 0.10, normalScale: 0.45 },
+        'option15': { roughness: 0.70, metalness: 0.02, normalScale: 0.75 },
+        'option16': { roughness: 0.60, metalness: 0.05, normalScale: 0.70 }
+    };
+    return paramsMap[type] || paramsMap['option1'];
+}
+
+// ============================================================================
+// УНИВЕРСАЛЬНАЯ ФУНКЦИЯ СОЗДАНИЯ МАТЕРИАЛА С ФАКТУРОЙ
+// ============================================================================
+
+function createYarnMaterial(color, threadType = 'option1') {
+    const yarnTexture = createYarnTexture(threadType, color);
+    const normalMap = createNormalMap(threadType);
+    const params = getMaterialParamsForType(threadType);
+    
+    const materialParams = {
+        color: color,
+        map: yarnTexture,
+        normalMap: normalMap,
+        normalScale: new THREE.Vector2(params.normalScale, params.normalScale),
+        roughness: params.roughness,
+        metalness: params.metalness,
+        side: THREE.DoubleSide
+    };
+    
+    return new THREE.MeshStandardMaterial(materialParams);
+}
+
+// ============================================================================
+// ГЕОМЕТРИЯ ПЕТЛИ (ОБЩАЯ ДЛЯ ВСЕХ ТИПОВ, БЕЗ ИСКАЖЕНИЙ)
+// ============================================================================
+
+function getBaseLoopPoints() {
+    const centerX = 525;
+    const centerY = 200;
+    const centerZ = 30;
+    
+    return [
+        new THREE.Vector3(565.7 - centerX, 124.5 - centerY, 11.5 - centerZ),
+        new THREE.Vector3(559.1 - centerX, 128.6 - centerY, 14.0 - centerZ),
+        new THREE.Vector3(552.5 - centerX, 134.4 - centerY, 17.0 - centerZ),
+        new THREE.Vector3(548.3 - centerX, 141.0 - centerY, 20.0 - centerZ),
+        new THREE.Vector3(545.9 - centerX, 147.6 - centerY, 23.0 - centerZ),
+        new THREE.Vector3(543.5 - centerX, 156.6 - centerY, 26.5 - centerZ),
+        new THREE.Vector3(542.0 - centerX, 165.0 - centerY, 29.0 - centerZ),
+        new THREE.Vector3(542.5 - centerX, 173.0 - centerY, 31.0 - centerZ),
+        new THREE.Vector3(544.0 - centerX, 181.0 - centerY, 32.5 - centerZ),
+        new THREE.Vector3(546.5 - centerX, 189.0 - centerY, 34.5 - centerZ),
+        new THREE.Vector3(549.5 - centerX, 197.0 - centerY, 37.0 - centerZ),
+        new THREE.Vector3(552.5 - centerX, 205.0 - centerY, 39.5 - centerZ),
+        new THREE.Vector3(555.0 - centerX, 213.0 - centerY, 42.0 - centerZ),
+        new THREE.Vector3(557.0 - centerX, 221.0 - centerY, 44.5 - centerZ),
+        new THREE.Vector3(558.0 - centerX, 229.0 - centerY, 46.5 - centerZ),
+        new THREE.Vector3(558.5 - centerX, 237.0 - centerY, 48.5 - centerZ),
+        new THREE.Vector3(558.5 - centerX, 245.0 - centerY, 50.0 - centerZ),
+        new THREE.Vector3(558.0 - centerX, 253.0 - centerY, 51.0 - centerZ),
+        new THREE.Vector3(556.5 - centerX, 261.0 - centerY, 51.5 - centerZ),
+        new THREE.Vector3(554.0 - centerX, 268.0 - centerY, 51.5 - centerZ),
+        new THREE.Vector3(550.0 - centerX, 274.0 - centerY, 51.0 - centerZ),
+        new THREE.Vector3(544.0 - centerX, 279.0 - centerY, 50.0 - centerZ),
+        new THREE.Vector3(537.0 - centerX, 282.5 - centerY, 49.0 - centerZ),
+        new THREE.Vector3(530.0 - centerX, 284.5 - centerY, 48.0 - centerZ),
+        new THREE.Vector3(525.3 - centerX, 285.5 - centerY, 47.5 - centerZ),
+        new THREE.Vector3(520.5 - centerX, 284.5 - centerY, 48.0 - centerZ),
+        new THREE.Vector3(513.5 - centerX, 282.5 - centerY, 49.0 - centerZ),
+        new THREE.Vector3(506.5 - centerX, 279.0 - centerY, 50.0 - centerZ),
+        new THREE.Vector3(500.5 - centerX, 274.0 - centerY, 51.0 - centerZ),
+        new THREE.Vector3(496.5 - centerX, 268.0 - centerY, 51.5 - centerZ),
+        new THREE.Vector3(494.0 - centerX, 261.0 - centerY, 51.5 - centerZ),
+        new THREE.Vector3(492.5 - centerX, 253.0 - centerY, 51.0 - centerZ),
+        new THREE.Vector3(492.0 - centerX, 245.0 - centerY, 50.0 - centerZ),
+        new THREE.Vector3(492.0 - centerX, 237.0 - centerY, 48.5 - centerZ),
+        new THREE.Vector3(492.5 - centerX, 229.0 - centerY, 46.5 - centerZ),
+        new THREE.Vector3(493.5 - centerX, 221.0 - centerY, 44.5 - centerZ),
+        new THREE.Vector3(495.5 - centerX, 213.0 - centerY, 42.0 - centerZ),
+        new THREE.Vector3(498.0 - centerX, 205.0 - centerY, 39.5 - centerZ),
+        new THREE.Vector3(501.0 - centerX, 197.0 - centerY, 37.0 - centerZ),
+        new THREE.Vector3(504.0 - centerX, 189.0 - centerY, 34.5 - centerZ),
+        new THREE.Vector3(506.5 - centerX, 181.0 - centerY, 32.5 - centerZ),
+        new THREE.Vector3(508.0 - centerX, 173.0 - centerY, 31.0 - centerZ),
+        new THREE.Vector3(508.5 - centerX, 165.0 - centerY, 29.0 - centerZ),
+        new THREE.Vector3(508.0 - centerX, 156.6 - centerY, 26.5 - centerZ),
+        new THREE.Vector3(504.7 - centerX, 147.6 - centerY, 23.0 - centerZ),
+        new THREE.Vector3(502.3 - centerX, 141.0 - centerY, 20.0 - centerZ),
+        new THREE.Vector3(498.1 - centerX, 134.4 - centerY, 17.0 - centerZ),
+        new THREE.Vector3(491.5 - centerX, 128.6 - centerY, 14.0 - centerZ),
+        new THREE.Vector3(484.9 - centerX, 124.5 - centerY, 11.5 - centerZ),
+    ];
+}
+
+function cosineSmooth(t) {
+    return (1 - Math.cos(t * Math.PI)) / 2;
+}
+
+// ============================================================================
+// СОЗДАНИЕ ПЕТЛИ (ЕДИНАЯ ГЕОМЕТРИЯ ДЛЯ ВСЕХ ТИПОВ)
+// ============================================================================
+
+function createLoop(d, A, B, offsetX, offsetY, offsetZ, row, col, rowDepthOffset, bottomZ, pileHeight = 0) {
+    const basePoints = getBaseLoopPoints();
+    const visualA = Math.max(A, 0.3) * VISUAL_SCALE;
+    const visualB = Math.max(B, 0.3) * VISUAL_SCALE;
+    const visualD = Math.max(d, 0.05) * VISUAL_SCALE;
+    const visualPileHeight = pileHeight * VISUAL_SCALE;
+    
+    const baseWidth = 105.4;
+    const baseHeight = 168.2;
+    const baseDepth = 44.5;
+    
+    const NARROW_START = 0.25;
+    const NARROW_PEAK = 0.45;
+    const NARROW_END = 0.65;
+    const NARROW_FACTOR = 0.35;
+    
+    const scaleX = visualA / baseWidth;
+    const scaleY = visualB / baseHeight;
+    const scaleZ = visualD / baseDepth * 2.5;
+    
+    let rowZ = (row % 2 === 0) 
+        ? visualD * rowDepthOffset 
+        : -visualD * rowDepthOffset;
+    
+    if (row % 2 === 1) {
+        rowZ -= visualD * bottomZ;
+    }
+    
+    const Y_LEG = -82.1;
+    const Y_HEAD = 86.1;
+    const Y_RANGE = Y_HEAD - Y_LEG;
+    
+    const scaledPoints = basePoints.map((p, index) => {
+        const normY = (p.y - Y_LEG) / Y_RANGE;
+        let z = p.z * scaleZ + rowZ + offsetZ;
+        let currentScaleX = scaleX;
+        
+        // Ворс: дополнительное смещение по Z для плюшевой нити
+        if (pileHeight > 0 && normY > 0.7) {
+            const t = (normY - 0.7) / 0.3;
+            z -= visualPileHeight * t;
+        }
+        
+        // Модификация Z (глубина)
+        if (row > 1) {
+            if (normY > 0.62) {
+                const t = (normY - 0.62) / 0.38;
+                const smoothT = t * t * t;
+                z += visualD * 0.8 * smoothT;
+            } else if (normY > 0.15) {
+                const t = (normY - 0.15) / (0.62 - 0.15);
+                z -= visualD * 0.65 * Math.sin(t * Math.PI);
+            } else {
+                const t = 1.0 - normY / 0.15;
+                z += visualD * 0.5 * t;
+            }
+        }
+        
+        // Сужение (единое для всех типов)
+        if (normY >= NARROW_START && normY <= NARROW_END) {
+            const isFirstLeg = index < 3;
+            const isLastLeg = index >= basePoints.length - 3;
+            
+            if (!isFirstLeg && !isLastLeg) {
+                let t;
+                if (normY <= NARROW_PEAK) {
+                    t = (normY - NARROW_START) / (NARROW_PEAK - NARROW_START);
+                } else {
+                    t = 1.0 - (normY - NARROW_PEAK) / (NARROW_END - NARROW_PEAK);
+                }
+                
+                const smoothedT = cosineSmooth(t);
+                const narrowFactor = 1.0 - (1.0 - NARROW_FACTOR) * smoothedT;
+                currentScaleX = scaleX * narrowFactor;
+            }
+        }
+        
+        return new THREE.Vector3(
+            p.x * currentScaleX + offsetX,
+            -p.y * scaleY + offsetY,
+            z
+        );
+    });
+    
+    const curve = new THREE.CatmullRomCurve3(scaledPoints, false, 'centripetal', 0.12);
+    return new THREE.TubeGeometry(curve, 200, visualD * 0.22, 14, false);
+}
+
+// ============================================================================
+// СОЗДАНИЕ ТКАНИ
+// ============================================================================
+
+function createFabricGeometry(d, A, B, rows, cols, rowDepthOffset, rowOffsetX, rowOffsetY, rowGapY, bottomZ, pairSpacingMM, pairOffsetZ, weaving, threadType, pileHeight = 0, T = 20) {
+    const group = new THREE.Group();
+    const visualA = Math.max(A, 0.3) * VISUAL_SCALE;
+    const visualB = Math.max(B, 0.3) * VISUAL_SCALE;
+    const visualD = Math.max(d, 0.05) * VISUAL_SCALE;
+    
+    const colSpacing = visualA * 0.75;
+    const innerSpacing = visualB * (1 + rowGapY);
+    const betweenPairsSpacing = pairSpacingMM !== undefined 
+        ? pairSpacingMM * VISUAL_SCALE
+        : innerSpacing * 1.5;
+    
+    const shiftX = rowOffsetX * visualA;
+    const shiftY = rowOffsetY * visualB;
+    
+    const pairZOffset = (pairOffsetZ * Math.sqrt(T) * 0.034 || 0) * VISUAL_SCALE;
+
+    const RED_COLOR = 0xDC143C;
+    const BLUE_COLOR = 0x3366CC;
+    const BEIGE_COLOR = 0xD2B48C;
+    
+    const redMaterial = createYarnMaterial(RED_COLOR, threadType);
+    const blueMaterial = createYarnMaterial(BLUE_COLOR, threadType);
+    const beigeMaterial = createYarnMaterial(BEIGE_COLOR, threadType);
+    
+    const mainColor = getThreadColor(threadType);
+    const mainMaterial = createYarnMaterial(mainColor, threadType);
+
+    let currentY = 0;
+    let pairCounter = 0;
+    
+    for (let row = 0; row < rows; row++) {
+        const visualRowIndex = row - 2;
+        if (visualRowIndex < 0) continue;
+        
+        const isOdd = visualRowIndex % 2 === 1;
+        const isEven = !isOdd;
+        const pairIndex = Math.floor(visualRowIndex / 2);
+        
+        if (visualRowIndex === 0) {
+            currentY = 0;
+        } else if (isEven && visualRowIndex > 0) {
+            currentY -= betweenPairsSpacing;
+            pairCounter++;
+        } else if (isOdd) {
+            currentY -= innerSpacing;
+        }
+        
+        const offsetY = currentY + (isOdd ? shiftY : 0);
+        const currentPairZOffset = pairIndex * pairZOffset;
+        
+        for (let col = 0; col < cols; col++) {
+            const offsetX = (col - cols/2) * colSpacing + (isOdd ? shiftX : 0);
+            
+            if (weaving === 'plush') {
+                // Ворсовая нить (красная) — с ворсом
+                const pileLoopGeometry = createLoop(
+                    d, A, B, offsetX, offsetY, currentPairZOffset,
+                    row, col, rowDepthOffset, bottomZ, pileHeight
+                );
+                const pileMesh = new THREE.Mesh(pileLoopGeometry, redMaterial);
+                pileMesh.castShadow = true;
+                pileMesh.receiveShadow = true;
+                group.add(pileMesh);
+                
+                // Грунтовая нить (синяя) — без ворса
+                const groundLoopGeometry = createLoop(
+                    d, A, B, offsetX, offsetY, currentPairZOffset,
+                    row, col, rowDepthOffset, bottomZ, 0
+                );
+                const groundMesh = new THREE.Mesh(groundLoopGeometry, blueMaterial);
+                groundMesh.position.z = -visualD * 0.5;
+                groundMesh.castShadow = true;
+                groundMesh.receiveShadow = true;
+                group.add(groundMesh);
+                
+            } else if (weaving === 'plated') {
+                const loopGeometry = createLoop(
+                    d, A, B, offsetX, offsetY, currentPairZOffset,
+                    row, col, rowDepthOffset, bottomZ, 0
+                );
+                
+                const faceMesh = new THREE.Mesh(loopGeometry, redMaterial);
+                faceMesh.castShadow = true;
+                faceMesh.receiveShadow = true;
+                group.add(faceMesh);
+                
+                const backMesh = new THREE.Mesh(loopGeometry, beigeMaterial);
+                backMesh.position.z = -visualD * 0.3;
+                backMesh.castShadow = true;
+                backMesh.receiveShadow = true;
+                group.add(backMesh);
+                
+            } else {
+                const loopGeometry = createLoop(
+                    d, A, B, offsetX, offsetY, currentPairZOffset,
+                    row, col, rowDepthOffset, bottomZ, 0
+                );
+                const mesh = new THREE.Mesh(loopGeometry, mainMaterial);
+                mesh.castShadow = true;
+                mesh.receiveShadow = true;
+                group.add(mesh);
+            }
+        }
+    }
+    
+    return group;
+}
+
+function getThreadColor(type) {
+    const colorMap = {
+        'option1': 0x8B6F47, 'option2': 0xDAA520, 'option3': 0x4A4A4A,
+        'option4': 0xC4A57B, 'option5': 0x8B4513, 'option6': 0x696969,
+        'option7': 0x2563EB, 'option8': 0x166534, 'option9': 0x7C3AED,
+        'option10': 0x475569, 'option11': 0xEA580C, 'option12': 0x92400E,
+        'option13': 0x166534, 'option14': 0xDB2777, 'option15': 0x57534B,
+        'option16': 0x6B21A8, 'default': 0x785B44
+    };
+    return colorMap[type] || colorMap['default'];
+}
+
+function initScene() {
+    scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xf3f3f3);
+    camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 2000);
+    camera.position.set(0, 5, 1000);
+    camera.lookAt(0, 0, 0);
+
+    renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    document.body.appendChild(renderer.domElement);
+
+    const ambient = new THREE.AmbientLight(0xffffff, 0.75);
+    scene.add(ambient);
+
+    const dir = new THREE.DirectionalLight(0xffffff, 1.15);
+    dir.position.set(20, 35, 25);
+    dir.castShadow = true;
+    dir.shadow.mapSize.set(2048, 2048);
+    scene.add(dir);
+
+    const fill = new THREE.DirectionalLight(0xffffff, 0.35);
+    fill.position.set(-15, 12, -12);
+    scene.add(fill);
+    
+    const backLight = new THREE.DirectionalLight(0xffffff, 0.5);
+    backLight.position.set(0, 10, -20);
+    scene.add(backLight);
+
+    controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.target.set(0, 0, 0);
+    controls.rotateSpeed = 1.2;
+    controls.zoomSpeed = 1.2;
+}
+
+async function createFabricFromData() {
+    try {
+        const response = await fetch('get_calculation_data.php');
+        const result = await response.json();
+        
+        if (!result.success) throw new Error('Нет данных');
+        
+        const data = result.data;
+        const { d, A, B, weaving, type, V, T } = data;
+        
+        const paramsDiv = document.getElementById('params');
+        if (paramsDiv) {
+            const typeNames = {
+                'option1': 'Хлопок', 'option2': 'Шерсть', 'option3': 'Полиакрилонитрил',
+                'option4': 'Вискоза', 'option5': 'Медноаммиачная', 'option6': 'Ацетат',
+                'option7': 'Полиамид', 'option8': 'Лавсан', 'option9': 'Триацетат',
+                'option10': 'ПАН нити', 'option11': 'Полиуретан', 'option12': 'Полипропилен',
+                'option13': 'ПВХ', 'option14': 'Спандекс', 'option15': 'Текст. эластик',
+                'option16': 'Текст. полиэфир', 'default': 'Пряжа'
+            };
+            const weavingNames = {
+                'cool': 'Кулирная гладь',
+                'plated': 'Платированная гладь',
+                'plush': 'Плюшевое переплетение'
+            };
+            
+            let extraInfo = '';
+            if (weaving === 'plush' && V) {
+                extraInfo = `<br>Высота ворса (V) = ${V.toFixed(3)} мм`;
+            }
+            
+            paramsDiv.innerHTML = `
+                <strong>${weavingNames[weaving] || weaving}</strong><br>
+                ${typeNames[type] || type}<br>
+                T = ${data.T} текс | d = ${d.toFixed(3)} мм<br>
+                A = ${A.toFixed(3)} мм | B = ${B.toFixed(3)} мм
+                ${extraInfo}
+            `;
+        }
+        
+        const ROWS = 14;
+        const COLS = 12;
+        
+        console.log(`Тип пряжи: ${type}, переплетение: ${weaving}`);
+        
+        let currentPairSpacingMultiplier = PAIR_SPACING_MULTIPLIER;
+        let currentPairOffsetZ = PAIR_OFFSET_Z;
+        
+        if (type === 'option15') {
+            currentPairSpacingMultiplier = -0.7;
+            currentPairOffsetZ = 3;
+            console.log('Option 15 (Текст. эластик): специальные параметры');
+        } 
+        else if (type === 'option16') {
+            currentPairSpacingMultiplier = -0.5;
+            currentPairOffsetZ = 7.5;
+            console.log('Option 16 (Текст. полиэфир): специальные параметры');
+        }
+        else if (T > 60) {
+            currentPairSpacingMultiplier = -0.4;
+            currentPairOffsetZ = 2.6;
+            console.log('T > 60 текс: специальные параметры');
+        }
+        
+        lastFabricParams = { 
+            d, A, B, ROWS, COLS, T, type, weaving,
+            pairSpacingMultiplier: currentPairSpacingMultiplier, 
+            pairOffsetZ: currentPairOffsetZ 
+        };
+        
+        const pileHeight = (weaving === 'plush' && V) ? V : 0;
+        
+        const fabricGroup = createFabricGeometry(
+            d, A, B, ROWS, COLS,
+            ROW_DEPTH_OFFSET, ROW_OFFSET_X, ROW_OFFSET_Y, ROW_GAP_Y, ROW_BOTTOM_Z,
+            currentPairSpacingMultiplier,
+            currentPairOffsetZ,
+            weaving,
+            type,
+            pileHeight,
+            T
+        );
+        
+        const box = new THREE.Box3().setFromObject(fabricGroup);
+        const center = box.getCenter(new THREE.Vector3());
+        fabricGroup.position.sub(center);
+        
+        return fabricGroup;
+        
+    } catch (error) {
+        console.error('Ошибка загрузки:', error);
+        return createFallbackFabric();
+    }
+}
+
+function createFallbackFabric() {
+    const group = new THREE.Group();
+    for (let i = 0; i < 8; i++) {
+        const box = new THREE.Mesh(
+            new THREE.BoxGeometry(5, 0.2, 5),
+            new THREE.MeshStandardMaterial({ color: 0xff6600, transparent: true, opacity: 0.5 })
+        );
+        box.position.set(0, -i * 3, 0);
+        group.add(box);
+    }
+    return group;
+}
+
+async function main() {
+    initScene();
+    
+    const loadingDiv = document.getElementById('loading');
+    if (loadingDiv) loadingDiv.style.display = 'block';
+    
+    const fabric = await createFabricFromData();
+    
+    if (currentStructure) {
+        scene.remove(currentStructure);
+    }
+    
+    currentStructure = fabric;
+    scene.add(currentStructure);
+    
+    const box = new THREE.Box3().setFromObject(currentStructure);
+    const center = box.getCenter(new THREE.Vector3());
+    controls.target.copy(center);
+    controls.update();
+    
+    if (loadingDiv) loadingDiv.style.display = 'none';
+    
+    animate();
+}
+
+function animate() {
+    animationId = requestAnimationFrame(animate);
+    controls.update();
+    renderer.render(scene, camera);
+}
+
+window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+window.addEventListener('beforeunload', () => {
+    if (animationId) cancelAnimationFrame(animationId);
+    if (renderer) renderer.dispose();
+});
+
+window.rebuildWithOffset = async function ({ depth, offsetX, offsetY, gapY, bottomZ, pairSpacingMultiplier, pairOffsetZ } = {}) {
+    if (typeof depth === 'number') ROW_DEPTH_OFFSET = depth;
+    if (typeof offsetX === 'number') ROW_OFFSET_X = offsetX;
+    if (typeof offsetY === 'number') ROW_OFFSET_Y = offsetY;
+    if (typeof gapY === 'number') ROW_GAP_Y = gapY;
+    if (typeof bottomZ === 'number') ROW_BOTTOM_Z = bottomZ;
+    
+    if (typeof pairSpacingMultiplier === 'number') {
+        PAIR_SPACING_MULTIPLIER = pairSpacingMultiplier;
+        if (lastFabricParams) {
+            lastFabricParams.pairSpacingMultiplier = pairSpacingMultiplier;
+        }
+    }
+    
+    if (typeof pairOffsetZ === 'number') {
+        PAIR_OFFSET_Z = pairOffsetZ;
+        if (lastFabricParams) {
+            lastFabricParams.pairOffsetZ = pairOffsetZ;
+        }
+    }
+    
+    if (currentStructure) scene.remove(currentStructure);
+    
+    const loadingDiv = document.getElementById('loading');
+    if (loadingDiv) loadingDiv.style.display = 'block';
+    
+    currentStructure = await createFabricFromData();
+    scene.add(currentStructure);
+    
+    const box = new THREE.Box3().setFromObject(currentStructure);
+    const center = box.getCenter(new THREE.Vector3());
+    controls.target.copy(center);
+    controls.update();
+    
+    if (loadingDiv) loadingDiv.style.display = 'none';
+};
+
+main();

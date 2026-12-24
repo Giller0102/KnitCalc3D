@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Визуализация трикотажа</title>
+    <style>
+        body {
+            margin: 0;
+            font-family: 'Segoe UI', Arial, sans-serif;
+            overflow: hidden;
+            background: linear-gradient(135deg, #cfd9df, #e2ebf0);
+        }
+        #info {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background: rgba(255, 255, 255, 0.9);
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            max-width: 320px;
+            pointer-events: none;
+            z-index: 10;
+        }
+        #info h3 { margin: 0 0 10px 0; color: #333; font-size: 16px; }
+        #info p { margin: 5px 0; font-size: 14px; }
+
+        #loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 22px;
+            color: #4CAF50;
+            background: rgba(0,0,0,0.7);
+            padding: 10px 20px;
+            border-radius: 30px;
+            z-index: 20;
+            font-weight: bold;
+        }
+
+        .back-button {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            padding: 10px 20px;
+            background: #4CAF50;
+            color: white;
+            text-decoration: none;
+            border-radius: 5px;
+            transition: 0.3s;
+            z-index: 20;
+        }
+        .back-button:hover { background: #45a049; }
+
+        /* Панель: только Смещение нечётных рядов */
+        #offset-panel {
+
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: rgba(255, 255, 255, 0.95);
+            padding: 14px 16px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.15);
+            z-index: 10;
+            width: 260px;
+            font-family: 'Segoe UI', Arial, sans-serif;
+            font-size: 13px;
+        }
+        #offset-panel h4 {
+            margin: 0 0 12px 0;
+            color: #333;
+            font-size: 13px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            border-bottom: 1px solid #eee;
+            padding-bottom: 6px;
+        }
+        .ctrl-row {
+            display: grid;
+            grid-template-columns: 120px 1fr 70px;
+            gap: 8px;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        .ctrl-row label { color: #555; white-space: nowrap; }
+        .ctrl-row input[type=range] { width: 100%; accent-color: #4CAF50; }
+        .ctrl-row input[type=number] {
+            padding: 2px 4px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            font-size: 12px;
+            text-align: center;
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        #panel-apply {
+            width: 100%;
+            margin-top: 8px;
+            padding: 7px;
+            background: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 600;
+            transition: background 0.2s;
+        }
+        #panel-apply:hover { background: #43a047; }
+
+        #panel-reset {
+            width: 100%;
+            margin-top: 4px;
+            padding: 5px;
+            background: #f5f5f5;
+            color: #555;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 12px;
+            transition: background 0.2s;
+        }
+        #panel-reset:hover { background: #e0e0e0; }
+
+        .ctrl-row.small {
+            grid-template-columns: 150px 1fr 70px;
+        }
+
+        #toggle-offset-panel {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            z-index: 30;
+            padding: 8px 12px;
+            border: none;
+            border-radius: 6px;
+            background: rgba(76, 175, 80, 0.95);
+            color: #fff;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 600;
+            transition: background 0.2s, transform 0.05s;
+        }
+        #toggle-offset-panel:hover { background: rgba(69, 160, 73, 0.98); }
+        #toggle-offset-panel:active { transform: translateY(1px); }
+    </style>
+</head>
+<body>
+
+    <div id="loading">Загрузка 3D модели...</div>
+
+
+    <div id="info">
+        <h3>Параметры модели</h3>
+        <div id="params"></div>
+    </div>
+
+    <a href="project2.html" class="back-button">Назад к калькулятору</a>
+
+    <button id="toggle-offset-panel" type="button" title="Скрыть/показать панель">Скрыть</button>
+
+    <div id="offset-panel">
+        <h4>Смещение рядов</h4>
+
+
+
+        <div class="ctrl-row small" style="grid-template-columns: 110px 1fr 70px; margin-top: 10px;">
+            <label style="color:#555;">Cam X:</label>
+            <input type="range" id="sl-camx" min="-50" max="50" step="0.01" value="0">
+            <input type="number" id="num-camx" min="-50" max="50" step="0.01" value="0">
+        </div>
+
+        <div class="ctrl-row small" style="grid-template-columns: 110px 1fr 70px;">
+            <label style="color:#555;">Cam Y:</label>
+            <input type="range" id="sl-camy" min="-50" max="50" step="0.01" value="5">
+            <input type="number" id="num-camy" min="-50" max="50" step="0.01" value="5">
+        </div>
+
+        <div class="ctrl-row small" style="grid-template-columns: 110px 1fr 70px;">
+            <label style="color:#555;">Cam Z:</label>
+            <input type="range" id="sl-camz" min="-50" max="200" step="0.01" value="45">
+            <input type="number" id="num-camz" min="-50" max="200" step="0.01" value="45">
+        </div>
+
+        <div class="ctrl-row" style="margin-bottom: 8px;">
+            <label style="color:#555;">Текущая камера:</label>
+            <div id="cam-pos" style="font-size:12px;color:#333;">(0, 5, 45)</div>
+            <div></div>
+        </div>
+
+        <div class="ctrl-row">
+            <label>Z-глубина:</label>
+            <input type="range" id="sl-depth" min="-2" max="2" step="0.01" value="0.28">
+            <input type="number" id="num-depth" min="-2" max="2" step="0.01" value="0.28">
+        </div>
+
+        <div class="ctrl-row">
+            <label>X (влево/вправо):</label>
+            <input type="range" id="sl-x" min="-2" max="2" step="0.01" value="0">
+            <input type="number" id="num-x" min="-2" max="2" step="0.01" value="0">
+        </div>
+
+        <div class="ctrl-row">
+            <label>Y (вверх/вниз):</label>
+            <input type="range" id="sl-y" min="-2" max="2" step="0.01" value="1.71">
+            <input type="number" id="num-y" min="-2" max="2" step="0.01" value="1.71">
+        </div>
+
+        <div class="ctrl-row">
+            <label>Y-зазор:</label>
+            <input type="range" id="sl-gap" min="-1" max="2" step="0.01" value="0.3">
+            <input type="number" id="num-gap" min="-1" max="2" step="0.01" value="0.3">
+        </div>
+
+        <div class="ctrl-row">
+            <label>Нижний ряд Z:</label>
+            <input type="range" id="sl-bottomz" min="-2" max="2" step="0.01" value="0.5">
+            <input type="number" id="num-bottomz" min="-2" max="2" step="0.01" value="0.5">
+        </div>
+
+        <div class="ctrl-row small">
+            <label>PAIR_SPACING_MULTIPLIER:</label>
+            <input type="range" id="sl-pair" min="-100" max="100" step="0.1" value="-0.2">
+            <input type="number" id="num-pair" min="-100" max="100" step="0.1" value="-0.2">
+        </div>
+
+        <div class="ctrl-row small">
+            <label>PAIR_OFFSET_Z (мм):</label>
+            <input type="range" id="sl-pairz" min="0" max="10" step="0.1" value="2.0">
+            <input type="number" id="num-pairz" min="0" max="10" step="0.1" value="2.0">
+        </div>
+
+
+        <button id="panel-apply">Применить</button>
+        <button id="panel-reset">Сброс</button>
+    </div>
+
+
+    <script>
+        const defaults = {
+            depth: -1.24,
+            offsetX: 0,
+            offsetY: 0.73,
+            gapY: 0.3,
+            bottomZ: 0.5,
+            pairSpacingMultiplier: 1,
+            pairOffsetZ: 2.0,  // ← было 0
+        };
+
+        const offsetControls = [
+            ['sl-depth', 'num-depth', defaults.depth],
+            ['sl-x', 'num-x', defaults.offsetX],
+            ['sl-y', 'num-y', defaults.offsetY],
+            ['sl-gap', 'num-gap', defaults.gapY],
+            ['sl-bottomz', 'num-bottomz', defaults.bottomZ],
+            ['sl-pair', 'num-pair', defaults.pairSpacingMultiplier],
+            ['sl-pairz', 'num-pairz', defaults.pairOffsetZ],
+        ];
+
+
+
+        offsetControls.forEach(([slId, numId]) => {
+            const sl = document.getElementById(slId);
+            const num = document.getElementById(numId);
+            sl.addEventListener('input', () => { num.value = sl.value; });
+            num.addEventListener('input', () => { sl.value = num.value; });
+        });
+
+        // ===== Camera controls =====
+        const camControls = [
+            ['sl-camx', 'num-camx'],
+            ['sl-camy', 'num-camy'],
+            ['sl-camz', 'num-camz'],
+        ];
+
+        camControls.forEach(([slId, numId]) => {
+            const sl = document.getElementById(slId);
+            const num = document.getElementById(numId);
+            sl.addEventListener('input', () => {
+                num.value = sl.value;
+                window.__setCameraFromUI && window.__setCameraFromUI();
+            });
+            num.addEventListener('input', () => {
+                sl.value = num.value;
+                window.__setCameraFromUI && window.__setCameraFromUI();
+            });
+        });
+
+        document.getElementById('panel-apply').addEventListener('click', () => {
+            const [depth, offsetX, offsetY, gapY, bottomZ, pairSpacingMultiplier, pairOffsetZ] = offsetControls.map(
+                ([, numId]) => parseFloat(document.getElementById(numId).value) || 0
+            );
+
+            if (typeof window.rebuildWithOffset === 'function') {
+                window.rebuildWithOffset({ depth, offsetX, offsetY, gapY, bottomZ, pairSpacingMultiplier, pairOffsetZ });
+            }
+
+
+        });
+
+        document.getElementById('panel-reset').addEventListener('click', () => {
+            offsetControls.forEach(([slId, numId, def]) => {
+                document.getElementById(slId).value = def;
+                document.getElementById(numId).value = def;
+            });
+
+            if (typeof window.rebuildWithOffset === 'function') {
+                window.rebuildWithOffset({
+                    depth: defaults.depth,
+                    offsetX: defaults.offsetX,
+                    offsetY: defaults.offsetY,
+                    gapY: defaults.gapY,
+                    bottomZ: defaults.bottomZ,
+                    pairSpacingMultiplier: defaults.pairSpacingMultiplier,
+                    pairOffsetZ: defaults.pairOffsetZ
+                });
+            }
+        });
+
+        // ===== Toggle: скрыть/показать панель "Смещение рядов" =====
+        const toggleOffsetBtn = document.getElementById('toggle-offset-panel');
+        const offsetPanel = document.getElementById('offset-panel');
+
+        function syncToggleButton() {
+            if (!toggleOffsetBtn || !offsetPanel) return;
+            const isHidden = offsetPanel.style.display === 'none';
+            toggleOffsetBtn.textContent = isHidden ? 'Показать' : 'Скрыть';
+        }
+
+        if (toggleOffsetBtn && offsetPanel) {
+            // начальное состояние
+            syncToggleButton();
+
+            toggleOffsetBtn.addEventListener('click', () => {
+                const isHidden = offsetPanel.style.display === 'none';
+                offsetPanel.style.display = isHidden ? '' : 'none';
+                syncToggleButton();
+            });
+        }
+
+    </script>
+
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+            }
+        }
+    </script>
+    <script type="module" src="visualize.js"></script>
+</body>
+</html>
+

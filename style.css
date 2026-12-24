@@ -1,0 +1,130 @@
+body {
+    margin: 0;
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: linear-gradient(135deg, #cfd9df, #e2ebf0);
+}
+.container {
+    width: 90%;
+    max-width: 900px;
+    margin: 40px auto;
+    background: white;
+    padding: 25px;
+    border-radius: 15px;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+}
+h1, h2 {
+    text-align: center;
+    color: #333;
+}
+form {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+}
+input, select {
+    width: 100%;
+    padding: 12px;
+    border-radius: 8px;
+    border: 1px solid #ccc;
+    font-size: 14px;
+    box-sizing: border-box;
+}
+button {
+    padding: 12px;
+    border: none;
+    border-radius: 10px;
+    background: #4CAF50;
+    color: white;
+    font-size: 16px;
+    cursor: pointer;
+    transition: 0.3s;
+}
+button:hover {
+    background: #45a049;
+}
+.result {
+    margin-top: 20px;
+    padding: 15px;
+    background: #f4f6f8;
+    border-radius: 10px;
+}
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 20px;
+}
+th, td {
+    padding: 10px;
+    border-bottom: 1px solid #ddd;
+    text-align: center;
+}
+th {
+    background: #4CAF50;
+    color: white;
+}
+a {
+    display: inline-block;
+    margin-top: 15px;
+    text-decoration: none;
+    color: white;
+    background: #2196F3;
+    padding: 10px 15px;
+    border-radius: 8px;
+}
+.auth-links a {
+    color: #fff;
+    padding: 10px 30px;
+    margin-left: 20px;
+}
+a:hover {
+    background: #1976D2;
+}
+#tg_block, #v_block {
+    display: none;
+    width: 100%;
+}
+.history-title {
+    text-align: center;
+    margin-bottom: 20px;
+}
+.card {
+    background: white;
+    padding: 20px;
+    border-radius: 15px;
+    margin-bottom: 20px;
+    box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+    transition: 0.3s;
+}
+.card:hover {
+    transform: translateY(-3px);
+}
+.block {
+    margin-bottom: 15px;
+    padding: 10px;
+    background: #f4f6f8;
+    border-radius: 10px;
+}
+.block-title {
+    font-weight: bold;
+    margin-bottom: 5px;
+    color: #333;
+}
+.divider {
+    height: 1px;
+    background: #ddd;
+    margin: 10px 0;
+}
+.actions {
+    margin-top: 10px;
+}
+.actions a {
+    margin-right: 10px;
+    padding: 8px 12px;
+    background: #2196F3;
+    color: white;
+    border-radius: 6px;
+    text-decoration: none;
+}
+.actions a:hover {
+    background: #1976D2;
+}

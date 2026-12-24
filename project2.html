@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Модель трикотажа</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="container">
+    <h2>Калькулятор трикотажа</h2>
+    <form action="project2.php" method="POST">
+        <label>Переплетение:</label>
+        <select name="weaving" id="weaving">
+            <option value="cool">Кулирная</option>
+            <option value="plated">Платированная</option>
+            <option value="plush">Плюшевая</option>
+        </select>
+
+        <br><br>
+
+        <label>Тип нити (16 опций)</label>
+        <select name="type" required>
+            <option value="option1">хлопчатобумажная пряжа</option>
+            <option value="option2">шерстяная пряжа</option>
+            <option value="option3">полиакрилонитрильная пряжа</option>
+            <option value="option4">вискозные нити</option>
+            <option value="option5">медноаммиачные нити</option>
+            <option value="option6">ацетатные нити</option>
+            <option value="option7">полиамидные (капроновые) нити</option>
+            <option value="option8">полиэфирные (лавсановые) нити</option>
+            <option value="option9">триацетатные нити</option>
+            <option value="option10">полиакрилонитрильные нити</option>
+            <option value="option11">полиуретановые нити</option>
+            <option value="option12">полипропиленовые нити</option>
+            <option value="option13">полихлорвиниловые нити</option>
+            <option value="option14">спандексные нити</option>
+            <option value="option15">текстурированные эластик нити</option>
+            <option value="option16">полиэфирные текстурированные нити</option>
+        </select>
+
+        <br><br>
+
+        <label>Линейная плотность покровной нити (T):</label>
+        <input type="number" name="T" step="0.1" required>
+
+        <br><br>
+
+        <div id="tg_block">
+            <label>Линейная плотность грунтовой нити (Tg):</label>
+            <input type="number" name="Tg" step="0.1">
+        </div>
+
+        <br><br>
+
+        <div id="v_block">
+            <label>Высота ворса (V):</label>
+            <input type="number" name="V" step="0.1">
+        </div>
+
+        <br><br>
+
+        <button type="submit">Рассчитать</button>
+    </form>
+    <a href="history.php">История расчетов</a>
+</div>
+
+<script>
+    document.addEventListener("DOMContentLoaded", function() {
+        const weaving = document.getElementById("weaving");
+        const tg = document.getElementById("tg_block");
+        const v = document.getElementById("v_block");
+
+        function updateFields() {
+            if (weaving.value === "cool") {
+                tg.style.display = "none";
+                v.style.display = "none";
+            }
+            else if (weaving.value === "plated") {
+                tg.style.display = "block";
+                v.style.display = "none";
+            }
+            else if (weaving.value === "plush") {
+                tg.style.display = "block";
+                v.style.display = "block";
+            }
+        }
+
+        weaving.addEventListener("change", updateFields);
+        updateFields();
+    });
+</script>
+</body>
+</html>
