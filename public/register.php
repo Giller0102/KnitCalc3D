@@ -1,5 +1,5 @@
 <?php
-include 'db.php';
+require_once __DIR__ . '/../src/config/db.php';
 
 $message = "";
 $messageType = "";

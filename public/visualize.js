@@ -797,7 +797,11 @@ function initScene() {
 
 async function createFabricFromData() {
     try {
-        const response = await fetch('get_calculation_data.php');
+        const urlParams = new URLSearchParams(window.location.search);
+        const calcId = urlParams.get('id');
+        const apiUrl = calcId ? `api.php?id=${encodeURIComponent(calcId)}` : 'api.php';
+
+        const response = await fetch(apiUrl);
         const result = await response.json();
         
         if (!result.success) throw new Error('Нет данных');

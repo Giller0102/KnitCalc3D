@@ -1,6 +1,6 @@
 <?php
 session_start();
-include 'db.php';
+require_once __DIR__ . '/../src/config/db.php';
 
 $username = $_POST['username'];
 $password = $_POST['password'];

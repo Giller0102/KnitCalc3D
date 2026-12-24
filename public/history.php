@@ -1,6 +1,6 @@
 <?php
 session_start();
-include 'db.php';
+require_once __DIR__ . '/../src/config/db.php';
 
 if (!isset($_SESSION['user_id'])) {
     die("Вы не авторизованы. <a href='login.html'>Войти</a>");
