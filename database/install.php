@@ -1,5 +1,6 @@
 <?php
-$conn = new mysqli("localhost", "root", "", "knit_calculator");
+$conn = new mysqli("localhost", "root", "", "knit-calculator");
+$conn->set_charset("utf8mb4");
 if ($conn->connect_error) {
     die("Ошибка подключения: " . $conn->connect_error);
 }
@@ -37,5 +38,5 @@ if ($conn->query($sql2) === TRUE) echo "Таблица calculations создан
 else echo "Ошибка calculations: " . $conn->error . "<br>";
 
 $conn->close();
-echo "<br><a href='index.html'>Перейти к приложению</a>";
+echo "<br><a href='../public/index.html'>Перейти к приложению</a>";
 ?>

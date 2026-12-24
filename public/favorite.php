@@ -1,5 +1,5 @@
 <?php
-include 'db.php';
+require_once __DIR__ . '/../src/config/db.php';
 
 if (!isset($_GET['id']) || !is_numeric($_GET['id'])) {
     die("Ошибка: Не указан ID расчёта");
