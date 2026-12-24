@@ -1,0 +1,44 @@
+# Конфигурация и секреты
+db.php
+config.php
+.env
+*.env.local
+
+# Логи
+logs/
+*.log
+
+# Lock-файлы установки
+install.lock
+install.php.bak
+
+# ОС и редакторы
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+.vscode/
+.idea/
+
+# Composer
+vendor/
+composer.lock
+
+# Node
+node_modules/
+package-lock.json
+yarn.lock
+
+# Временные файлы
+tmp/
+temp/
+*.tmp
+*.bak
+
+# Артефакты экспорта
+exports/
+downloads/
+*.pdf
+*.docx
+!README.pdf
