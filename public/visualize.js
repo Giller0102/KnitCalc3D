@@ -3,23 +3,9 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 const VISUAL_SCALE = 50;
 
-let ROW_DEPTH_OFFSET = 0.28;
-let ROW_OFFSET_X = 0.0;
-let ROW_OFFSET_Y = 1.71;
-let ROW_GAP_Y = 0.3;
-let ROW_BOTTOM_Z = 0.5;
-
-let PAIR_SPACING_MULTIPLIER = -0.2;
-let PAIR_OFFSET_Z = 2.7;
-
-let FABRIC_ROT_X = 0;
-let FABRIC_ROT_Y = 0;
-let FABRIC_ROT_Z = 0;
-
 let scene, camera, renderer, controls;
 let currentStructure = null;
 let animationId = null;
-let lastFabricParams = null;
 
 // ============================================================================
 // УЛУЧШЕННЫЕ ТЕКСТУРЫ ДЛЯ 16 ТИПОВ ПРЯЖИ
@@ -369,7 +355,7 @@ function addCrimpEffect(ctx, width, height, intensity) {
 }
 
 // ============================================================================
-// УЛУЧШЕННАЯ НОРМАЛЬНАЯ КАРТА
+// НОРМАЛЬНАЯ КАРТА
 // ============================================================================
 
 function createNormalMap(type) {
@@ -426,7 +412,7 @@ function getRoughnessForType(type) {
 }
 
 // ============================================================================
-// УЛУЧШЕННЫЕ ПАРАМЕТРЫ МАТЕРИАЛОВ
+// ПАРАМЕТРЫ МАТЕРИАЛОВ
 // ============================================================================
 
 function getMaterialParamsForType(type) {
@@ -452,7 +438,7 @@ function getMaterialParamsForType(type) {
 }
 
 // ============================================================================
-// УНИВЕРСАЛЬНАЯ ФУНКЦИЯ СОЗДАНИЯ МАТЕРИАЛА С ФАКТУРОЙ
+// СОЗДАНИЕ МАТЕРИАЛА
 // ============================================================================
 
 function createYarnMaterial(color, threadType = 'option1') {
@@ -474,7 +460,7 @@ function createYarnMaterial(color, threadType = 'option1') {
 }
 
 // ============================================================================
-// ГЕОМЕТРИЯ ПЕТЛИ (ОБЩАЯ ДЛЯ ВСЕХ ТИПОВ, БЕЗ ИСКАЖЕНИЙ)
+// БАЗОВЫЕ ТОЧКИ ПЕТЛИ
 // ============================================================================
 
 function getBaseLoopPoints() {
@@ -535,212 +521,77 @@ function getBaseLoopPoints() {
     ];
 }
 
-function cosineSmooth(t) {
-    return (1 - Math.cos(t * Math.PI)) / 2;
-}
-
 // ============================================================================
-// СОЗДАНИЕ ПЕТЛИ (ЕДИНАЯ ГЕОМЕТРИЯ ДЛЯ ВСЕХ ТИПОВ)
+// НЕПРЕРЫВНАЯ НИТЬ НА ВЕСЬ КУРС
 // ============================================================================
 
-function createLoop(d, A, B, offsetX, offsetY, offsetZ, row, col, rowDepthOffset, bottomZ, pileHeight = 0) {
+function createYarnCourse(d, A, B, cols, zOffset, yBase, pileHeight = 0) {
     const basePoints = getBaseLoopPoints();
     const visualA = Math.max(A, 0.3) * VISUAL_SCALE;
     const visualB = Math.max(B, 0.3) * VISUAL_SCALE;
     const visualD = Math.max(d, 0.05) * VISUAL_SCALE;
-    const visualPileHeight = pileHeight * VISUAL_SCALE;
-    
-    const baseWidth = 105.4;
-    const baseHeight = 168.2;
-    const baseDepth = 44.5;
-    
-    const NARROW_START = 0.25;
-    const NARROW_PEAK = 0.45;
-    const NARROW_END = 0.65;
-    const NARROW_FACTOR = 0.35;
-    
+
+    const baseWidth = 105.4, baseHeight = 168.2, baseDepth = 44.5;
     const scaleX = visualA / baseWidth;
     const scaleY = visualB / baseHeight;
-    const scaleZ = visualD / baseDepth * 2.5;
-    
-    let rowZ = (row % 2 === 0) 
-        ? visualD * rowDepthOffset 
-        : -visualD * rowDepthOffset;
-    
-    if (row % 2 === 1) {
-        rowZ -= visualD * bottomZ;
+    const scaleZ = visualD / baseDepth;   // без множителя — глубина головки = 0.9·d вперёд
+
+    const step = visualA;
+    const topYLocal = -basePoints[0].y * scaleY;
+    const Y_LEG = -82.1, Y_HEAD = 86.1, Y_RANGE = Y_HEAD - Y_LEG;
+
+    const pts = [];
+    for (let col = 0; col < cols; col++) {
+        const cx = (col - (cols - 1) / 2) * step;
+        for (let i = 0; i < basePoints.length; i++) {
+            const p = basePoints[i];
+            const normY = (p.y - Y_LEG) / Y_RANGE;
+            let z = p.z * scaleZ + zOffset;
+            if (pileHeight > 0 && normY > 0.7) {
+                const t = (normY - 0.7) / 0.3;
+                z -= pileHeight * VISUAL_SCALE * t;
+            }
+            pts.push(new THREE.Vector3(p.x * scaleX + cx, -p.y * scaleY + yBase, z));
+        }
+        if (col < cols - 1) {
+            pts.push(new THREE.Vector3(cx + step * 0.5, topYLocal + yBase, zOffset));
+        }
     }
-    
-    const Y_LEG = -82.1;
-    const Y_HEAD = 86.1;
-    const Y_RANGE = Y_HEAD - Y_LEG;
-    
-    const scaledPoints = basePoints.map((p, index) => {
-        const normY = (p.y - Y_LEG) / Y_RANGE;
-        let z = p.z * scaleZ + rowZ + offsetZ;
-        let currentScaleX = scaleX;
-        
-        // Ворс: дополнительное смещение по Z для плюшевой нити
-        if (pileHeight > 0 && normY > 0.7) {
-            const t = (normY - 0.7) / 0.3;
-            z -= visualPileHeight * t;
-        }
-        
-        // Модификация Z (глубина)
-        if (row > 1) {
-            if (normY > 0.62) {
-                const t = (normY - 0.62) / 0.38;
-                const smoothT = t * t * t;
-                z += visualD * 0.8 * smoothT;
-            } else if (normY > 0.15) {
-                const t = (normY - 0.15) / (0.62 - 0.15);
-                z -= visualD * 0.65 * Math.sin(t * Math.PI);
-            } else {
-                const t = 1.0 - normY / 0.15;
-                z += visualD * 0.5 * t;
-            }
-        }
-        
-        // Сужение (единое для всех типов)
-        if (normY >= NARROW_START && normY <= NARROW_END) {
-            const isFirstLeg = index < 3;
-            const isLastLeg = index >= basePoints.length - 3;
-            
-            if (!isFirstLeg && !isLastLeg) {
-                let t;
-                if (normY <= NARROW_PEAK) {
-                    t = (normY - NARROW_START) / (NARROW_PEAK - NARROW_START);
-                } else {
-                    t = 1.0 - (normY - NARROW_PEAK) / (NARROW_END - NARROW_PEAK);
-                }
-                
-                const smoothedT = cosineSmooth(t);
-                const narrowFactor = 1.0 - (1.0 - NARROW_FACTOR) * smoothedT;
-                currentScaleX = scaleX * narrowFactor;
-            }
-        }
-        
-        return new THREE.Vector3(
-            p.x * currentScaleX + offsetX,
-            -p.y * scaleY + offsetY,
-            z
-        );
-    });
-    
-    const curve = new THREE.CatmullRomCurve3(scaledPoints, false, 'centripetal', 0.12);
-    return new THREE.TubeGeometry(curve, 200, visualD * 0.22, 14, false);
+    const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal', 0.1);
+    return new THREE.TubeGeometry(curve, cols * 60, visualD * 0.22, 12, false);
 }
 
-// ============================================================================
-// СОЗДАНИЕ ТКАНИ
-// ============================================================================
-
-function createFabricGeometry(d, A, B, rows, cols, rowDepthOffset, rowOffsetX, rowOffsetY, rowGapY, bottomZ, pairSpacingMM, pairOffsetZ, weaving, threadType, pileHeight = 0, T = 20) {
+function createFabricGeometry(d, A, B, rows, cols, weaving, threadType, pileHeight = 0) {
     const group = new THREE.Group();
     const visualA = Math.max(A, 0.3) * VISUAL_SCALE;
     const visualB = Math.max(B, 0.3) * VISUAL_SCALE;
     const visualD = Math.max(d, 0.05) * VISUAL_SCALE;
-    
-    const colSpacing = visualA * 0.75;
-    const innerSpacing = visualB * (1 + rowGapY);
-    const betweenPairsSpacing = pairSpacingMM !== undefined 
-        ? pairSpacingMM * VISUAL_SCALE
-        : innerSpacing * 1.5;
-    
-    const shiftX = rowOffsetX * visualA;
-    const shiftY = rowOffsetY * visualB;
-    
-    const pairZOffset = (pairOffsetZ * Math.sqrt(T) * 0.034 || 0) * VISUAL_SCALE;
 
-    const RED_COLOR = 0xDC143C;
-    const BLUE_COLOR = 0x3366CC;
-    const BEIGE_COLOR = 0xD2B48C;
-    
+    // Мост курса N точно на уровне головок курса N+1 → переплетение
+    const rowSpacing = visualB * 0.95;
+
+    const RED_COLOR = 0xDC143C, BLUE_COLOR = 0x3366CC, BEIGE_COLOR = 0xD2B48C;
     const redMaterial = createYarnMaterial(RED_COLOR, threadType);
     const blueMaterial = createYarnMaterial(BLUE_COLOR, threadType);
     const beigeMaterial = createYarnMaterial(BEIGE_COLOR, threadType);
-    
-    const mainColor = getThreadColor(threadType);
-    const mainMaterial = createYarnMaterial(mainColor, threadType);
+    const mainMaterial = createYarnMaterial(getThreadColor(threadType), threadType);
 
-    let currentY = 0;
-    let pairCounter = 0;
-    
     for (let row = 0; row < rows; row++) {
         const visualRowIndex = row - 2;
         if (visualRowIndex < 0) continue;
-        
-        const isOdd = visualRowIndex % 2 === 1;
-        const isEven = !isOdd;
-        const pairIndex = Math.floor(visualRowIndex / 2);
-        
-        if (visualRowIndex === 0) {
-            currentY = 0;
-        } else if (isEven && visualRowIndex > 0) {
-            currentY -= betweenPairsSpacing;
-            pairCounter++;
-        } else if (isOdd) {
-            currentY -= innerSpacing;
-        }
-        
-        const offsetY = currentY + (isOdd ? shiftY : 0);
-        const currentPairZOffset = pairIndex * pairZOffset;
-        
-        for (let col = 0; col < cols; col++) {
-            const offsetX = (col - cols/2) * colSpacing + (isOdd ? shiftX : 0);
-            
-            if (weaving === 'plush') {
-                // Ворсовая нить (красная) — с ворсом
-                const pileLoopGeometry = createLoop(
-                    d, A, B, offsetX, offsetY, currentPairZOffset,
-                    row, col, rowDepthOffset, bottomZ, pileHeight
-                );
-                const pileMesh = new THREE.Mesh(pileLoopGeometry, redMaterial);
-                pileMesh.castShadow = true;
-                pileMesh.receiveShadow = true;
-                group.add(pileMesh);
-                
-                // Грунтовая нить (синяя) — без ворса
-                const groundLoopGeometry = createLoop(
-                    d, A, B, offsetX, offsetY, currentPairZOffset,
-                    row, col, rowDepthOffset, bottomZ, 0
-                );
-                const groundMesh = new THREE.Mesh(groundLoopGeometry, blueMaterial);
-                groundMesh.position.z = -visualD * 0.5;
-                groundMesh.castShadow = true;
-                groundMesh.receiveShadow = true;
-                group.add(groundMesh);
-                
-            } else if (weaving === 'plated') {
-                const loopGeometry = createLoop(
-                    d, A, B, offsetX, offsetY, currentPairZOffset,
-                    row, col, rowDepthOffset, bottomZ, 0
-                );
-                
-                const faceMesh = new THREE.Mesh(loopGeometry, redMaterial);
-                faceMesh.castShadow = true;
-                faceMesh.receiveShadow = true;
-                group.add(faceMesh);
-                
-                const backMesh = new THREE.Mesh(loopGeometry, beigeMaterial);
-                backMesh.position.z = -visualD * 0.3;
-                backMesh.castShadow = true;
-                backMesh.receiveShadow = true;
-                group.add(backMesh);
-                
-            } else {
-                const loopGeometry = createLoop(
-                    d, A, B, offsetX, offsetY, currentPairZOffset,
-                    row, col, rowDepthOffset, bottomZ, 0
-                );
-                const mesh = new THREE.Mesh(loopGeometry, mainMaterial);
-                mesh.castShadow = true;
-                mesh.receiveShadow = true;
-                group.add(mesh);
-            }
+
+        const yBase = -visualRowIndex * rowSpacing;
+
+        if (weaving === 'plush') {
+            group.add(new THREE.Mesh(createYarnCourse(d, A, B, cols, 0, yBase, pileHeight), redMaterial));
+            group.add(new THREE.Mesh(createYarnCourse(d, A, B, cols, -visualD * 0.9, yBase, 0), blueMaterial));
+        } else if (weaving === 'plated') {
+            group.add(new THREE.Mesh(createYarnCourse(d, A, B, cols, 0, yBase, 0), redMaterial));
+            group.add(new THREE.Mesh(createYarnCourse(d, A, B, cols, -visualD * 0.5, yBase, 0), beigeMaterial));
+        } else {
+            group.add(new THREE.Mesh(createYarnCourse(d, A, B, cols, 0, yBase, 0), mainMaterial));
         }
     }
-    
     return group;
 }
 
@@ -755,6 +606,10 @@ function getThreadColor(type) {
     };
     return colorMap[type] || colorMap['default'];
 }
+
+// ============================================================================
+// СЦЕНА
+// ============================================================================
 
 function initScene() {
     scene = new THREE.Scene();
@@ -842,45 +697,9 @@ async function createFabricFromData() {
         const ROWS = 14;
         const COLS = 12;
         
-        console.log(`Тип пряжи: ${type}, переплетение: ${weaving}`);
-        
-        let currentPairSpacingMultiplier = PAIR_SPACING_MULTIPLIER;
-        let currentPairOffsetZ = PAIR_OFFSET_Z;
-        
-        if (type === 'option15') {
-            currentPairSpacingMultiplier = -0.7;
-            currentPairOffsetZ = 3;
-            console.log('Option 15 (Текст. эластик): специальные параметры');
-        } 
-        else if (type === 'option16') {
-            currentPairSpacingMultiplier = -0.5;
-            currentPairOffsetZ = 7.5;
-            console.log('Option 16 (Текст. полиэфир): специальные параметры');
-        }
-        else if (T > 60) {
-            currentPairSpacingMultiplier = -0.4;
-            currentPairOffsetZ = 2.6;
-            console.log('T > 60 текс: специальные параметры');
-        }
-        
-        lastFabricParams = { 
-            d, A, B, ROWS, COLS, T, type, weaving,
-            pairSpacingMultiplier: currentPairSpacingMultiplier, 
-            pairOffsetZ: currentPairOffsetZ 
-        };
-        
         const pileHeight = (weaving === 'plush' && V) ? V : 0;
         
-        const fabricGroup = createFabricGeometry(
-            d, A, B, ROWS, COLS,
-            ROW_DEPTH_OFFSET, ROW_OFFSET_X, ROW_OFFSET_Y, ROW_GAP_Y, ROW_BOTTOM_Z,
-            currentPairSpacingMultiplier,
-            currentPairOffsetZ,
-            weaving,
-            type,
-            pileHeight,
-            T
-        );
+        const fabricGroup = createFabricGeometry(d, A, B, ROWS, COLS, weaving, type, pileHeight);
         
         const box = new THREE.Box3().setFromObject(fabricGroup);
         const center = box.getCenter(new THREE.Vector3());
@@ -948,42 +767,5 @@ window.addEventListener('beforeunload', () => {
     if (animationId) cancelAnimationFrame(animationId);
     if (renderer) renderer.dispose();
 });
-
-window.rebuildWithOffset = async function ({ depth, offsetX, offsetY, gapY, bottomZ, pairSpacingMultiplier, pairOffsetZ } = {}) {
-    if (typeof depth === 'number') ROW_DEPTH_OFFSET = depth;
-    if (typeof offsetX === 'number') ROW_OFFSET_X = offsetX;
-    if (typeof offsetY === 'number') ROW_OFFSET_Y = offsetY;
-    if (typeof gapY === 'number') ROW_GAP_Y = gapY;
-    if (typeof bottomZ === 'number') ROW_BOTTOM_Z = bottomZ;
-    
-    if (typeof pairSpacingMultiplier === 'number') {
-        PAIR_SPACING_MULTIPLIER = pairSpacingMultiplier;
-        if (lastFabricParams) {
-            lastFabricParams.pairSpacingMultiplier = pairSpacingMultiplier;
-        }
-    }
-    
-    if (typeof pairOffsetZ === 'number') {
-        PAIR_OFFSET_Z = pairOffsetZ;
-        if (lastFabricParams) {
-            lastFabricParams.pairOffsetZ = pairOffsetZ;
-        }
-    }
-    
-    if (currentStructure) scene.remove(currentStructure);
-    
-    const loadingDiv = document.getElementById('loading');
-    if (loadingDiv) loadingDiv.style.display = 'block';
-    
-    currentStructure = await createFabricFromData();
-    scene.add(currentStructure);
-    
-    const box = new THREE.Box3().setFromObject(currentStructure);
-    const center = box.getCenter(new THREE.Vector3());
-    controls.target.copy(center);
-    controls.update();
-    
-    if (loadingDiv) loadingDiv.style.display = 'none';
-};
 
 main();
