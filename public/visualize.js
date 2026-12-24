@@ -799,7 +799,8 @@ async function createFabricFromData() {
     try {
         const urlParams = new URLSearchParams(window.location.search);
         const calcId = urlParams.get('id');
-        const apiUrl = calcId ? `../src/api/get_calculation_data.php?id=${calcId}` : '../src/api/get_calculation_data.php';
+        const apiUrl = calcId ? `api.php?id=${encodeURIComponent(calcId)}` : 'api.php';
+
         const response = await fetch(apiUrl);
         const result = await response.json();
         
