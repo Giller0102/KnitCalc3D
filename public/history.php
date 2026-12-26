@@ -2,63 +2,262 @@
 session_start();
 require_once __DIR__ . '/../src/config/db.php';
 
-if (!isset($_SESSION['user_id'])) {
-    die("Вы не авторизованы. <a href='login.html'>Войти</a>");
+if (!isset($_SESSION['user_id']) || (int)$_SESSION['user_id'] <= 0) {
+    header("Location: index.html");
+    exit;
 }
 
 $user_id = (int)$_SESSION['user_id'];
 
-// получаем все расчёты пользователя
-$sql = "SELECT * FROM calculations WHERE user_id=$user_id ORDER BY id DESC";
-$result = $conn->query($sql);
+$stmt = $conn->prepare("
+    SELECT * FROM calculations 
+    WHERE user_id = ? 
+    ORDER BY id DESC
+");
 
-if (!$result) {
-    die("SQL ERROR: " . $conn->error);
+if (!$stmt) {
+    error_log("history.php prepare error: " . $conn->error);
+    die("Ошибка подготовки запроса");
 }
 
-echo "<h2>История расчетов</h2>";
+$stmt->bind_param("i", $user_id);
+$stmt->execute();
+$result = $stmt->get_result();
 
-while ($row = $result->fetch_assoc()) {
-
-    echo "<div style='border:1px solid #ccc; margin:10px; padding:10px; border-radius:8px;'>";
-
-    // вывод всего результата расчёта
-echo "Условный диаметр (dy) = {$row['dy']} мм<br>";
-echo "Расчетный диаметр (dp) = {$row['dp']} мм<br>";
-echo "Средний диаметр (d) = {$row['d']} мм<br>";
-echo "Длина нити в петле (l) = {$row['l']} мм<br><br>";
-
-echo "Плотность по горизонтали (pg) = {$row['pg']} мм³<br>";
-echo "Плотность по вертикали (pv) = {$row['pv']} мм³<br>";
-echo "Коэффициент соотношения плотностей (c) = {$row['c']}<br><br>";
-
-echo "Линейный модуль петли (ql) = {$row['ql']} мм<br>";
-echo "Поверхностный модуль петли (qp) = {$row['qp']} мм<br>";
-echo "Объёмный модуль петли (qo) = {$row['qo']} мм<br><br>";
-
-echo "Коэффициент линейного заполнения по вертикали (ev) = {$row['ev']}<br>";
-echo "Коэффициент линейного заполнения по горизонтали (eg) = {$row['eg']}<br><br>";
-
-echo "Рыхлость нити (ph) = {$row['ph']}<br>";
-echo "Рыхлость трикотажа (pt) = {$row['pt']}<br><br>";
-
-echo "Поверхностная плотность (кулирная) (p1) = {$row['p1']} мм³<br>";
-echo "Поверхностная плотность (платированная) (p2) = {$row['p2']} мм³<br>";
-echo "Поверхностная плотность (плюшевая) (p3) = {$row['p3']} мм³<br>";
-
-    // избранное
-    if ($row['is_favorite']) {
-        echo "<b>Избранное</b> ";
-        echo "<a href='favorite.php?id=".$row['id']."&action=remove'>Убрать</a>";
-    } else {
-        echo "<a href='favorite.php?id=".$row['id']."&action=add'>Добавить в избранное</a>";
-    }
-
-    echo "</div>";
+function getWeavingName(string $code): string {
+    $names = [
+        'cool'   => 'Кулирная гладь',
+        'plated' => 'Платированная гладь',
+        'plush'  => 'Плюшевое переплетение'
+    ];
+    return $names[$code] ?? htmlspecialchars($code);
 }
 
-if ($result->num_rows == 0) {
-    echo "<p>Пока нет сохранённых расчётов</p>";
+function getTypeName(string $code): string {
+    $names = [
+        'option1'  => 'Хлопчатобумажная пряжа',
+        'option2'  => 'Шерстяная пряжа',
+        'option3'  => 'Полиакрилонитрильная',
+        'option4'  => 'Вискозные нити',
+        'option5'  => 'Медноаммиачные нити',
+        'option6'  => 'Ацетатные нити',
+        'option7'  => 'Полиамидные (капрон)',
+        'option8'  => 'Полиэфирные (лавсан)',
+        'option9'  => 'Триацетатные нити',
+        'option10' => 'Полиакрилонитрильные',
+        'option11' => 'Полиуретановые нити',
+        'option12' => 'Полипропиленовые нити',
+        'option13' => 'Полихлорвиниловые нити',
+        'option14' => 'Спандексные нити',
+        'option15' => 'Текстурир. эластик',
+        'option16' => 'Полиэфирные текстур.'
+    ];
+    return $names[$code] ?? htmlspecialchars($code);
 }
-echo "<br><a href='project2.html'>Назад</a>";
+
+function fmt(float $value, int $decimals = 4): string {
+    return number_format($value, $decimals, '.', ' ');
+}
+
+function esc(string $value): string {
+    return htmlspecialchars($value, ENT_QUOTES, 'UTF-8');
+}
 ?>
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>История расчётов</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .history-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 25px;
+        }
+        .history-header h2 {
+            margin: 0;
+        }
+        .empty-state {
+            text-align: center;
+            padding: 40px 20px;
+            color: #666;
+            background: #f8f9fa;
+            border-radius: 10px;
+        }
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #4CAF50;
+        }
+        .card-header .weaving-name {
+            font-size: 18px;
+            font-weight: 600;
+            color: #333;
+        }
+        .card-header .calc-date {
+            font-size: 12px;
+            color: #888;
+        }
+        .card-header .favorite-badge {
+            color: #FFC107;
+            font-size: 18px;
+        }
+        .block-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 12px;
+            margin-bottom: 15px;
+        }
+        .block {
+            background: #f8f9fa;
+            padding: 12px;
+            border-radius: 8px;
+            border-left: 3px solid #4CAF50;
+        }
+        .block-title {
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: #333;
+            font-size: 14px;
+        }
+        .block p {
+            margin: 4px 0;
+            font-size: 13px;
+            color: #555;
+        }
+        .block p strong {
+            color: #2196F3;
+        }
+        .card-actions {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            padding-top: 10px;
+            border-top: 1px solid #eee;
+        }
+        .btn {
+            padding: 8px 16px;
+            border-radius: 6px;
+            text-decoration: none;
+            font-size: 13px;
+            font-weight: 500;
+            transition: 0.2s;
+            display: inline-block;
+            border: none;
+            cursor: pointer;
+        }
+        .btn-fav { background: #FFC107; color: #333; }
+        .btn-fav:hover { background: #FFB300; }
+        .btn-3d { background: linear-gradient(135deg, #9C27B0, #673AB7); color: white; }
+        .btn-3d:hover { background: linear-gradient(135deg, #7B1FA2, #512DA8); }
+        .btn-delete { background: #f44336; color: white; }
+        .btn-delete:hover { background: #d32f2f; }
+        .btn-back { background: #2196F3; color: white; }
+        .btn-back:hover { background: #1976D2; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="history-header">
+        <h2>История расчётов</h2>
+        <a href="project2.html" class="btn btn-back">Новый расчёт</a>
+    </div>
+
+    <?php if ($result->num_rows === 0): ?>
+        <div class="empty-state">
+            <p>Пока нет сохранённых расчётов</p>
+            <p style="font-size: 14px; margin-top: 10px;">
+                <a href="project2.html" style="color: #4CAF50;">Сделать первый расчёт →</a>
+            </p>
+        </div>
+    <?php else: ?>
+        <?php while ($row = $result->fetch_assoc()): ?>
+            <div class="card">
+                <div class="card-header">
+                    <div>
+                        <span class="weaving-name"><?= esc(getWeavingName($row['weaving'])) ?></span>
+                        <span style="color: #888; font-size: 13px; margin-left: 10px;">
+                            <?= esc(getTypeName($row['type'])) ?>
+                        </span>
+                        <span style="color: #888; font-size: 13px; margin-left: 10px;">
+                            T = <?= esc(fmt((float)$row['T'], 1)) ?> текс
+                        </span>
+                    </div>
+                    <div>
+                        <?php if ($row['is_favorite']): ?>
+                            <span class="favorite-badge" title="В избранном">★</span>
+                        <?php endif; ?>
+                        <span class="calc-date">
+                            <?= esc(date('d.m.Y H:i', strtotime($row['created_at']))) ?>
+                        </span>
+                    </div>
+                </div>
+
+                <div class="block-grid">
+                    <div class="block">
+                        <div class="block-title">Геометрия петли</div>
+                        <p>Условный диаметр (d<sub>y</sub>): <strong><?= esc(fmt((float)$row['dy'])) ?> мм</strong></p>
+                        <p>Расчётный диаметр (d<sub>p</sub>): <strong><?= esc(fmt((float)$row['dp'])) ?> мм</strong></p>
+                        <p>Средний диаметр (d): <strong><?= esc(fmt((float)$row['d'])) ?> мм</strong></p>
+                        <p>Длина нити в петле (l): <strong><?= esc(fmt((float)$row['l'])) ?> мм</strong></p>
+                    </div>
+
+                    <div class="block">
+                        <div class="block-title">Плотности</div>
+                        <p>По горизонтали (P<sub>г</sub>): <strong><?= esc(fmt((float)$row['pg'], 2)) ?> пет/100мм</strong></p>
+                        <p>По вертикали (P<sub>в</sub>): <strong><?= esc(fmt((float)$row['pv'], 2)) ?> пет/100мм</strong></p>
+                        <p>Коэффициент соотношения (C): <strong><?= esc(fmt((float)$row['c'], 3)) ?></strong></p>
+                    </div>
+
+                    <div class="block">
+                        <div class="block-title">Модули</div>
+                        <p>Линейный (σ<sub>л</sub>): <strong><?= esc(fmt((float)$row['ql'], 2)) ?></strong></p>
+                        <p>Поверхностный (σ<sub>п</sub>): <strong><?= esc(fmt((float)$row['qp'], 4)) ?></strong></p>
+                        <p>Объёмный (σ<sub>о</sub>): <strong><?= esc(fmt((float)$row['qo'], 4)) ?></strong></p>
+                    </div>
+
+                    <div class="block">
+                        <div class="block-title">Рыхлость</div>
+                        <p>Заполнение по верт. (E<sub>в</sub>): <strong><?= esc(fmt((float)$row['ev'], 3)) ?></strong></p>
+                        <p>Заполнение по гор. (E<sub>г</sub>): <strong><?= esc(fmt((float)$row['eg'], 3)) ?></strong></p>
+                        <p>Рыхлость нити (P<sub>н</sub>): <strong><?= esc(fmt((float)$row['ph'], 4)) ?></strong></p>
+                        <p>Рыхлость трикотажа (P<sub>т</sub>): <strong><?= esc(fmt((float)$row['pt'], 4)) ?></strong></p>
+                    </div>
+
+                    <div class="block" style="border-left-color: #2196F3;">
+                        <div class="block-title">Поверхностная плотность</div>
+                        <?php if ($row['weaving'] === 'cool'): ?>
+                            <p>Кулирная (PP<sub>1</sub>): <strong><?= esc(fmt((float)$row['p1'])) ?> г/м²</strong></p>
+                        <?php elseif ($row['weaving'] === 'plated'): ?>
+                            <p>Платированная (PP<sub>2</sub>): <strong><?= esc(fmt((float)$row['p2'])) ?> г/м²</strong></p>
+                        <?php elseif ($row['weaving'] === 'plush'): ?>
+                            <p>Плюшевая (PP<sub>3</sub>): <strong><?= esc(fmt((float)$row['p3'])) ?> г/м²</strong></p>
+                        <?php endif; ?>
+                    </div>
+                </div>
+
+                <div class="card-actions">
+                    <?php if ($row['is_favorite']): ?>
+                        <a href="favorite.php?id=<?= (int)$row['id'] ?>&action=remove" class="btn btn-fav">★ Убрать из избранного</a>
+                    <?php else: ?>
+                        <a href="favorite.php?id=<?= (int)$row['id'] ?>&action=add" class="btn btn-fav">☆ В избранное</a>
+                    <?php endif; ?>
+
+                    <a href="visualize.html?id=<?= (int)$row['id'] ?>" class="btn btn-3d">3D-визуализация</a>
+
+                    <a href="delete.php?id=<?= (int)$row['id'] ?>" 
+                       class="btn btn-delete"
+                       onclick="return confirm('Удалить этот расчёт?');">Удалить</a>
+                </div>
+            </div>
+        <?php endwhile; ?>
+    <?php endif; ?>
+</div>
+</body>
+</html>
