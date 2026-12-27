@@ -16,22 +16,23 @@
             top: 10px;
             left: 10px;
             background: rgba(255, 255, 255, 0.9);
-            padding: 15px;
+            padding: 10px;
             border-radius: 8px;
             box-shadow: 0 2px 10px rgba(0,0,0,0.1);
-            max-width: 320px;
+            max-width: 200px;
             pointer-events: none;
             z-index: 10;
+            font-size: 12px;
         }
-        #info h3 { margin: 0 0 10px 0; color: #333; font-size: 16px; }
-        #info p { margin: 5px 0; font-size: 14px; }
+        #info h3 { margin: 0 0 8px 0; color: #333; font-size: 14px; }
+        #info p { margin: 4px 0; font-size: 12px; }
 
         #loading {
             position: absolute;
             top: 50%;
             left: 50%;
             transform: translate(-50%, -50%);
-            font-size: 22px;
+            font-size: 18px;
             color: #4CAF50;
             background: rgba(0,0,0,0.7);
             padding: 10px 20px;
@@ -42,92 +43,98 @@
 
         .back-button {
             position: absolute;
-            bottom: 20px;
-            left: 20px;
-            padding: 10px 20px;
+            bottom: 15px;
+            left: 15px;
+            padding: 8px 14px;
             background: #4CAF50;
             color: white;
             text-decoration: none;
             border-radius: 5px;
             transition: 0.3s;
             z-index: 20;
+            font-size: 13px;
+            min-height: 44px;
+            line-height: 28px;
         }
         .back-button:hover { background: #45a049; }
 
-        /* Панель: только Смещение нечётных рядов */
         #offset-panel {
-
             position: absolute;
             top: 10px;
             right: 10px;
             background: rgba(255, 255, 255, 0.95);
-            padding: 14px 16px;
+            padding: 12px;
             border-radius: 8px;
             box-shadow: 0 2px 10px rgba(0,0,0,0.15);
             z-index: 10;
-            width: 260px;
+            width: 240px;
             font-family: 'Segoe UI', Arial, sans-serif;
-            font-size: 13px;
+            font-size: 12px;
+            max-height: 90vh;
+            overflow-y: auto;
         }
         #offset-panel h4 {
-            margin: 0 0 12px 0;
+            margin: 0 0 10px 0;
             color: #333;
-            font-size: 13px;
+            font-size: 12px;
             text-transform: uppercase;
             letter-spacing: 0.5px;
             border-bottom: 1px solid #eee;
-            padding-bottom: 6px;
+            padding-bottom: 5px;
         }
         .ctrl-row {
             display: grid;
-            grid-template-columns: 120px 1fr 70px;
-            gap: 8px;
+            grid-template-columns: 100px 1fr 60px;
+            gap: 6px;
             align-items: center;
-            margin-bottom: 10px;
+            margin-bottom: 8px;
         }
-        .ctrl-row label { color: #555; white-space: nowrap; }
+        .ctrl-row label { color: #555; white-space: nowrap; font-size: 11px; }
         .ctrl-row input[type=range] { width: 100%; accent-color: #4CAF50; }
         .ctrl-row input[type=number] {
             padding: 2px 4px;
             border: 1px solid #ccc;
             border-radius: 4px;
-            font-size: 12px;
+            font-size: 11px;
             text-align: center;
             width: 100%;
             box-sizing: border-box;
+            min-height: 32px;
         }
 
         #panel-apply {
             width: 100%;
             margin-top: 8px;
-            padding: 7px;
+            padding: 8px;
             background: #4CAF50;
             color: white;
             border: none;
             border-radius: 5px;
             cursor: pointer;
-            font-size: 13px;
+            font-size: 12px;
             font-weight: 600;
             transition: background 0.2s;
+            min-height: 44px;
         }
         #panel-apply:hover { background: #43a047; }
 
         #panel-reset {
             width: 100%;
             margin-top: 4px;
-            padding: 5px;
+            padding: 6px;
             background: #f5f5f5;
             color: #555;
             border: 1px solid #ccc;
             border-radius: 5px;
             cursor: pointer;
-            font-size: 12px;
+            font-size: 11px;
             transition: background 0.2s;
+            min-height: 36px;
         }
         #panel-reset:hover { background: #e0e0e0; }
 
         .ctrl-row.small {
-            grid-template-columns: 150px 1fr 70px;
+            grid-template-columns: 130px 1fr 60px;
         }
 
         #toggle-offset-panel {
@@ -141,12 +148,100 @@
             background: rgba(76, 175, 80, 0.95);
             color: #fff;
             cursor: pointer;
-            font-size: 13px;
+            font-size: 12px;
             font-weight: 600;
             transition: background 0.2s, transform 0.05s;
+            min-height: 44px;
         }
         #toggle-offset-panel:hover { background: rgba(69, 160, 73, 0.98); }
         #toggle-offset-panel:active { transform: translateY(1px); }
+
+        /* ============================================================================
+        MOBILE (< 768px)
+        ============================================================================ */
+        @media (max-width: 767px) {
+            #info {
+                max-width: 150px;
+                padding: 8px;
+                top: 5px;
+                left: 5px;
+            }
+            #info h3 { font-size: 12px; }
+            #info p { font-size: 10px; }
+
+            #offset-panel {
+                width: calc(100% - 20px);
+                max-width: 280px;
+                top: 50px;
+                right: 10px;
+                max-height: 60vh;
+            }
+
+            .ctrl-row {
+                grid-template-columns: 90px 1fr 50px;
+            }
+            .ctrl-row.small {
+                grid-template-columns: 110px 1fr 50px;
+            }
+            .ctrl-row label { font-size: 10px; }
+            .ctrl-row input[type=number] { font-size: 10px; }
+
+            .back-button {
+                bottom: 10px;
+                left: 10px;
+                padding: 6px 10px;
+                font-size: 12px;
+            }
+
+            #toggle-offset-panel {
+                font-size: 11px;
+                padding: 6px 10px;
+            }
+        }
+
+        /* ============================================================================
+        TABLET (768px+)
+        ============================================================================ */
+        @media (min-width: 768px) {
+            #info {
+                max-width: 250px;
+                padding: 12px;
+            }
+            #info h3 { font-size: 15px; }
+            #info p { font-size: 13px; }
+
+            #offset-panel {
+                width: 260px;
+                padding: 14px 16px;
+            }
+            #offset-panel h4 { font-size: 13px; }
+            #offset-panel { font-size: 13px; }
+
+            .ctrl-row {
+                grid-template-columns: 120px 1fr 70px;
+            }
+            .ctrl-row.small {
+                grid-template-columns: 150px 1fr 70px;
+            }
+            .ctrl-row label { font-size: 12px; }
+
+            .back-button {
+                padding: 10px 20px;
+                font-size: 14px;
+            }
+        }
+
+        /* ============================================================================
+        DESKTOP (1024px+)
+        ============================================================================ */
+        @media (min-width: 1024px) {
+            #info {
+                max-width: 320px;
+                padding: 15px;
+            }
+            #info h3 { font-size: 16px; }
+            #info p { font-size: 14px; }
+        }
     </style>
 </head>
 <body>
