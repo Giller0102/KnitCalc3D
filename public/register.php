@@ -1,11 +1,4 @@
 <?php
-/**
- * register.php — регистрация нового пользователя
- * 
- * Принимает логин и пароль, валидирует, хэширует пароль
- * и сохраняет в таблицу users.
- */
-
 require_once __DIR__ . '/../src/config/db.php';
 
 // Проверка, что подключение к БД установлено
@@ -48,7 +41,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['register']) && !$conn
         $message = "Ошибка: " . implode("; ", $errors);
         $messageType = "error";
     } else {
-        // Проверяем, не занят ли логин
         $stmt = $conn->prepare("SELECT id FROM users WHERE username = ?");
         if (!$stmt) {
             error_log("register.php prepare error (check): " . $conn->error);

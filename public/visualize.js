@@ -21,9 +21,6 @@ let currentStructure = null;
 let animationId = null;
 let lastFabricParams = null;
 
-// ============================================================================
-// УЛУЧШЕННЫЕ ТЕКСТУРЫ ДЛЯ 16 ТИПОВ ПРЯЖИ
-// ============================================================================
 
 function createYarnTexture(type, colorHex) {
     const canvas = document.createElement('canvas');
@@ -158,10 +155,6 @@ function addTexturedPolyesterTexture(ctx, width, height, baseColor) {
     addFineLines(ctx, width, height, 0.25, 2);
     addMicroDetails(ctx, width, height);
 }
-
-// ============================================================================
-// ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ
-// ============================================================================
 
 function addMicroDetails(ctx, width, height) {
     const imageData = ctx.getImageData(0, 0, width, height);
@@ -368,10 +361,6 @@ function addCrimpEffect(ctx, width, height, intensity) {
     }
 }
 
-// ============================================================================
-// УЛУЧШЕННАЯ НОРМАЛЬНАЯ КАРТА
-// ============================================================================
-
 function createNormalMap(type) {
     const canvas = document.createElement('canvas');
     canvas.width = 512;
@@ -425,10 +414,6 @@ function getRoughnessForType(type) {
     return roughnessMap[type] || 0.30;
 }
 
-// ============================================================================
-// УЛУЧШЕННЫЕ ПАРАМЕТРЫ МАТЕРИАЛОВ
-// ============================================================================
-
 function getMaterialParamsForType(type) {
     const paramsMap = {
         'option1':  { roughness: 0.85, metalness: 0.0, normalScale: 0.70 },
@@ -451,10 +436,6 @@ function getMaterialParamsForType(type) {
     return paramsMap[type] || paramsMap['option1'];
 }
 
-// ============================================================================
-// УНИВЕРСАЛЬНАЯ ФУНКЦИЯ СОЗДАНИЯ МАТЕРИАЛА С ФАКТУРОЙ
-// ============================================================================
-
 function createYarnMaterial(color, threadType = 'option1') {
     const yarnTexture = createYarnTexture(threadType, color);
     const normalMap = createNormalMap(threadType);
@@ -472,10 +453,6 @@ function createYarnMaterial(color, threadType = 'option1') {
     
     return new THREE.MeshStandardMaterial(materialParams);
 }
-
-// ============================================================================
-// ГЕОМЕТРИЯ ПЕТЛИ (ОБЩАЯ ДЛЯ ВСЕХ ТИПОВ, БЕЗ ИСКАЖЕНИЙ)
-// ============================================================================
 
 function getBaseLoopPoints() {
     const centerX = 525;
@@ -538,10 +515,6 @@ function getBaseLoopPoints() {
 function cosineSmooth(t) {
     return (1 - Math.cos(t * Math.PI)) / 2;
 }
-
-// ============================================================================
-// СОЗДАНИЕ ПЕТЛИ (ЕДИНАЯ ГЕОМЕТРИЯ ДЛЯ ВСЕХ ТИПОВ)
-// ============================================================================
 
 function createLoop(d, A, B, offsetX, offsetY, offsetZ, row, col, rowDepthOffset, bottomZ, pileHeight = 0) {
     const basePoints = getBaseLoopPoints();
@@ -630,10 +603,6 @@ function createLoop(d, A, B, offsetX, offsetY, offsetZ, row, col, rowDepthOffset
     const curve = new THREE.CatmullRomCurve3(scaledPoints, false, 'centripetal', 0.12);
     return new THREE.TubeGeometry(curve, 200, visualD * 0.22, 14, false);
 }
-
-// ============================================================================
-// СОЗДАНИЕ ТКАНИ
-// ============================================================================
 
 function createFabricGeometry(d, A, B, rows, cols, rowDepthOffset, rowOffsetX, rowOffsetY, rowGapY, bottomZ, pairSpacingMM, pairOffsetZ, weaving, threadType, pileHeight = 0, T = 20) {
     const group = new THREE.Group();

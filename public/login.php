@@ -67,7 +67,7 @@ try {
         exit;
     }
     
-    // Успешный вход — сброс счётчика
+    // Успешный вход - сброс счётчика
     $_SESSION['login_attempts'] = 0;
     $_SESSION['user_id'] = (int)$user['id'];
     $_SESSION['username'] = $user['username'];

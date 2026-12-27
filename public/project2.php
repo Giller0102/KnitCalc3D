@@ -292,7 +292,6 @@ error_log("project2.php: Calculation saved successfully. ID: {$last_calc_id}, Us
             font-size: 14px;
         }
 
-        /* Tablet (768px+) */
         @media (min-width: 768px) {
             .result-grid {
                 grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
