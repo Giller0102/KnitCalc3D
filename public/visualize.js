@@ -763,7 +763,10 @@ function initScene() {
     camera.position.set(0, 5, 1000);
     camera.lookAt(0, 0, 0);
 
-    renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer = new THREE.WebGLRenderer({ 
+        antialias: true,
+        preserveDrawingBuffer: true
+    });
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.shadowMap.enabled = true;
@@ -797,6 +800,10 @@ function initScene() {
     controls.target.set(0, 0, 0);
     controls.rotateSpeed = 1.2;
     controls.zoomSpeed = 1.2;
+
+    window.__getScene = function() { return scene; };
+    window.__getCamera = function() { return camera; };
+    window.__getRenderer = function() { return renderer; };
 }
 
 async function createFabricFromData() {

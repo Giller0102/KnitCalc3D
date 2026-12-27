@@ -473,18 +473,31 @@
         }
 
         function exportImage(format) {
-            if (!window.__getRenderer) {
+            const getRenderer = window.__getRenderer;
+            const getScene = window.__getScene;
+            const getCamera = window.__getCamera;
+            
+            if (!getRenderer || !getScene || !getCamera) {
                 alert('3D-сцена ещё не загружена');
                 return;
             }
-            const renderer = window.__getRenderer();
-            if (!renderer) return;
+            
+            const renderer = getRenderer();
+            const scene = getScene();
+            const camera = getCamera();
+            
+            if (!renderer || !scene || !camera) {
+                alert('3D-сцена не инициализирована');
+                return;
+            }
+
+            renderer.render(scene, camera);
 
             const canvas = renderer.domElement;
-            const dataUrl = canvas.toDataURL(
-                format === 'jpg' ? 'image/jpeg' : 'image/png',
-                0.95
-            );
+            const mimeType = format === 'jpg' ? 'image/jpeg' : 'image/png';
+            const quality = format === 'jpg' ? 0.95 : undefined;
+            const dataUrl = canvas.toDataURL(mimeType, quality);
+            
             const filename = `knit-visualization-${Date.now()}.${format}`;
             downloadImage(dataUrl, filename);
         }
