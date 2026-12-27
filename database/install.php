@@ -38,5 +38,5 @@ if ($conn->query($sql2) === TRUE) echo "Таблица calculations создан
 else echo "Ошибка calculations: " . $conn->error . "<br>";
 
 $conn->close();
-echo "<br><a href='../public/index.html'>Перейти к приложению</a>";
+echo "<br><a href='../public/index.php'>Перейти к приложению</a>";
 ?>

@@ -66,7 +66,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['register']) && !$conn
                     $stmt2->bind_param("ss", $username, $hashedPassword);
                     
                     if ($stmt2->execute()) {
-                        $message = "Регистрация успешна! <a href='index.html'>Войти</a>";
+                        $message = "Регистрация успешна! <a href='index.php'>Войти</a>";
                         $messageType = "success";
                     } else {
                         error_log("register.php execute error: " . $stmt2->error);
@@ -215,7 +215,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['register']) && !$conn
         <button type="submit" name="register" class="btn-submit">Создать аккаунт</button>
     </form>
     <div class="auth-links">
-        Уже есть аккаунт? <a href="index.html">Войти</a>
+        Уже есть аккаунт? <a href="index.php">Войти</a>
     </div>
 </div>
 </body>

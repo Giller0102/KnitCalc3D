@@ -729,7 +729,7 @@ function initScene() {
     scene = new THREE.Scene();
     scene.background = new THREE.Color(0xf3f3f3);
     camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 2000);
-    camera.position.set(0, 5, 1000);
+    camera.position.set(0, 5, 300);
     camera.lookAt(0, 0, 0);
 
     renderer = new THREE.WebGLRenderer({ 

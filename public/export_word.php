@@ -3,7 +3,7 @@ session_start();
 require_once __DIR__ . '/../src/config/db.php';
 
 if (!isset($_SESSION['user_id']) || (int)$_SESSION['user_id'] <= 0) {
-    header("Location: index.html");
+    header("Location: index.php");
     exit;
 }
 

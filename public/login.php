@@ -14,7 +14,7 @@ $maxAttempts = 5;
 
 if ($_SESSION['login_attempts'] >= $maxAttempts && ($now - $_SESSION['login_last_attempt']) < $lockoutTime) {
     $remaining = ceil(($lockoutTime - ($now - $_SESSION['login_last_attempt'])) / 60);
-    header("Location: index.html?error=locked&minutes={$remaining}");
+    header("Location: index.php?error=locked&minutes={$remaining}");
     exit;
 }
 
@@ -24,7 +24,7 @@ if (($now - $_SESSION['login_last_attempt']) >= $lockoutTime) {
 }
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    header("Location: index.html");
+    header("Location: index.php");
     exit;
 }
 
@@ -33,7 +33,7 @@ $password = $_POST['password'] ?? '';
 
 // Валидация пустых полей
 if ($username === '' || $password === '') {
-    header("Location: index.html?error=empty_fields");
+    header("Location: index.php?error=empty_fields");
     exit;
 }
 
@@ -41,7 +41,7 @@ try {
     $stmt = $conn->prepare("SELECT id, username, password FROM users WHERE username = ?");
     if (!$stmt) {
         error_log("login.php prepare error: " . $conn->error);
-        header("Location: index.html?error=server");
+        header("Location: index.php?error=server");
         exit;
     }
     
@@ -53,7 +53,7 @@ try {
         $_SESSION['login_attempts']++;
         $_SESSION['login_last_attempt'] = $now;
         error_log("Login failed (user not found): {$username} from IP: " . $_SERVER['REMOTE_ADDR']);
-        header("Location: index.html?error=invalid");
+        header("Location: index.php?error=invalid");
         exit;
     }
     
@@ -63,7 +63,7 @@ try {
         $_SESSION['login_attempts']++;
         $_SESSION['login_last_attempt'] = $now;
         error_log("Login failed (wrong password): {$username} from IP: " . $_SERVER['REMOTE_ADDR']);
-        header("Location: index.html?error=invalid");
+        header("Location: index.php?error=invalid");
         exit;
     }
     
@@ -77,7 +77,7 @@ try {
     
 } catch (Exception $e) {
     error_log("login.php exception: " . $e->getMessage());
-    header("Location: index.html?error=server");
+    header("Location: index.php?error=server");
     exit;
 }
 ?>

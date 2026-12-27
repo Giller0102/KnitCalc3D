@@ -12,7 +12,7 @@ if (!isset($conn) || $conn->connect_error) {
 
 if (!isset($_SESSION['user_id']) || (int)$_SESSION['user_id'] <= 0) {
     $_SESSION['error_message'] = 'Для выполнения расчёта необходимо авторизоваться.';
-    header("Location: index.html");
+    header("Location: index.php");
     exit;
 }
 

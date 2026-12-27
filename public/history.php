@@ -3,16 +3,33 @@ session_start();
 require_once __DIR__ . '/../src/config/db.php';
 
 if (!isset($_SESSION['user_id']) || (int)$_SESSION['user_id'] <= 0) {
-    header("Location: index.html");
+    header("Location: index.php");
     exit;
 }
 
 $user_id = (int)$_SESSION['user_id'];
 
+// Параметры пагинации
+$per_page = 5; // записей на странице
+$page = isset($_GET['page']) ? max(1, (int)$_GET['page']) : 1;
+$offset = ($page - 1) * $per_page;
+
+// Подсчёт общего количества записей
+$count_stmt = $conn->prepare("SELECT COUNT(*) as total FROM calculations WHERE user_id = ?");
+$count_stmt->bind_param("i", $user_id);
+$count_stmt->execute();
+$total = (int)$count_stmt->get_result()->fetch_assoc()['total'];
+$count_stmt->close();
+
+$total_pages = ceil($total / $per_page);
+
+// Получение записей с пагинацией
+// Сначала избранное, потом по дате (новые сверху)
 $stmt = $conn->prepare("
     SELECT * FROM calculations 
     WHERE user_id = ? 
-    ORDER BY id DESC
+    ORDER BY is_favorite DESC, id DESC
+    LIMIT ? OFFSET ?
 ");
 
 if (!$stmt) {
@@ -20,7 +37,7 @@ if (!$stmt) {
     die("Ошибка подготовки запроса");
 }
 
-$stmt->bind_param("i", $user_id);
+$stmt->bind_param("iii", $user_id, $per_page, $offset);
 $stmt->execute();
 $result = $stmt->get_result();
 
@@ -160,6 +177,50 @@ function esc(string $value): string {
         .btn-delete:hover { background: #d32f2f; }
         .btn-back { background: #2196F3; color: white; }
         .btn-back:hover { background: #1976D2; }
+        
+        /* Пагинация */
+        .pagination {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 8px;
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 1px solid #eee;
+        }
+        .pagination a, .pagination span {
+            padding: 8px 14px;
+            border-radius: 6px;
+            text-decoration: none;
+            font-size: 14px;
+            font-weight: 500;
+            transition: 0.2s;
+        }
+        .pagination a {
+            background: #f0f0f0;
+            color: #333;
+        }
+        .pagination a:hover {
+            background: #4CAF50;
+            color: white;
+        }
+        .pagination .active {
+            background: #4CAF50;
+            color: white;
+            cursor: default;
+        }
+        .pagination .disabled {
+            background: #e0e0e0;
+            color: #999;
+            cursor: not-allowed;
+            pointer-events: none;
+        }
+        .pagination-info {
+            text-align: center;
+            color: #888;
+            font-size: 13px;
+            margin-top: 10px;
+        }
     </style>
 </head>
 <body>
@@ -169,7 +230,7 @@ function esc(string $value): string {
         <a href="calculator.php" class="btn btn-back">Новый расчёт</a>
     </div>
 
-    <?php if ($result->num_rows === 0): ?>
+    <?php if ($total === 0): ?>
         <div class="empty-state">
             <p>Пока нет сохранённых расчётов</p>
             <p style="font-size: 14px; margin-top: 10px;">
@@ -257,6 +318,34 @@ function esc(string $value): string {
                 </div>
             </div>
         <?php endwhile; ?>
+
+        <!-- Пагинация -->
+        <?php if ($total_pages > 1): ?>
+            <div class="pagination">
+                <?php if ($page > 1): ?>
+                    <a href="?page=<?= $page - 1 ?>">&laquo; Назад</a>
+                <?php else: ?>
+                    <span class="disabled">&laquo; Назад</span>
+                <?php endif; ?>
+
+                <?php for ($i = 1; $i <= $total_pages; $i++): ?>
+                    <?php if ($i === $page): ?>
+                        <span class="active"><?= $i ?></span>
+                    <?php else: ?>
+                        <a href="?page=<?= $i ?>"><?= $i ?></a>
+                    <?php endif; ?>
+                <?php endfor; ?>
+
+                <?php if ($page < $total_pages): ?>
+                    <a href="?page=<?= $page + 1 ?>">Вперёд &raquo;</a>
+                <?php else: ?>
+                    <span class="disabled">Вперёд &raquo;</span>
+                <?php endif; ?>
+            </div>
+            <div class="pagination-info">
+                Страница <?= $page ?> из <?= $total_pages ?> (всего <?= $total ?> расчётов)
+            </div>
+        <?php endif; ?>
     <?php endif; ?>
 </div>
 </body>
