@@ -1,7 +1,3 @@
-/* ============================================================================
-   БАЗОВЫЕ СТИЛИ (MOBILE-FIRST)
-   ============================================================================ */
-
 * {
     box-sizing: border-box;
 }
@@ -41,9 +37,9 @@ input, select {
     padding: 12px;
     border-radius: 8px;
     border: 1px solid #ccc;
-    font-size: 16px; /* Увеличен для мобильных (предотвращает zoom на iOS) */
+    font-size: 16px;
     box-sizing: border-box;
-    min-height: 44px; /* Touch target */
+    min-height: 44px;
 }
 
 button {
@@ -55,7 +51,7 @@ button {
     font-size: 16px;
     cursor: pointer;
     transition: 0.3s;
-    min-height: 44px; /* Touch target */
+    min-height: 44px;
 }
 
 button:hover {
@@ -167,7 +163,6 @@ a:hover {
 
 .actions a {
     margin-right: 0;
-    padding: 8px 12px;
     background: #2196F3;
     color: white;
     border-radius: 6px;
@@ -178,10 +173,6 @@ a:hover {
 .actions a:hover {
     background: #1976D2;
 }
-
-/* ============================================================================
-   TABLET (768px+)
-   ============================================================================ */
 
 @media (min-width: 768px) {
     .container {
@@ -219,10 +210,6 @@ a:hover {
     }
 }
 
-/* ============================================================================
-   DESKTOP (1024px+)
-   ============================================================================ */
-
 @media (min-width: 1024px) {
     .container {
         max-width: 900px;
@@ -232,10 +219,6 @@ a:hover {
         font-size: 2.2rem;
     }
 }
-
-/* ============================================================================
-   LARGE DESKTOP (1200px+)
-   ============================================================================ */
 
 @media (min-width: 1200px) {
     .container {
