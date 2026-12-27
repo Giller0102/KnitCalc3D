@@ -19,7 +19,7 @@ if ($result->num_rows == 1) {
 
         $_SESSION['user_id'] = $user['id'];
 
-        header("Location: project2.html");
+        header("Location: calculator.php");
         exit;
 
     } else {

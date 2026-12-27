@@ -33,7 +33,7 @@ function showError(string $message): void {
 <div class='container'>
     <h2>Ошибка</h2>
     <p>" . htmlspecialchars($message) . "</p>
-    <a href='project2.html' class='btn btn-primary'>← Назад</a>
+    <a href='calculator.php' class='btn btn-primary'>← Назад</a>
 </div>
 </body></html>";
     exit;
@@ -328,7 +328,7 @@ $stmt->close();
     </div>
 
     <div class="actions">
-        <a href="project2.html" class="btn btn-primary">Новый расчёт</a>
+        <a href="calculator.php" class="btn btn-primary">Новый расчёт</a>
         <a href="history.php" class="btn btn-secondary">История расчётов</a>
         <a href="visualize.html?id=<?= $last_calc_id ?>" class="btn btn-3d">3D-визуализация</a>
     </div>

@@ -166,14 +166,14 @@ function esc(string $value): string {
 <div class="container">
     <div class="history-header">
         <h2>История расчётов</h2>
-        <a href="project2.html" class="btn btn-back">Новый расчёт</a>
+        <a href="calculator.php" class="btn btn-back">Новый расчёт</a>
     </div>
 
     <?php if ($result->num_rows === 0): ?>
         <div class="empty-state">
             <p>Пока нет сохранённых расчётов</p>
             <p style="font-size: 14px; margin-top: 10px;">
-                <a href="project2.html" style="color: #4CAF50;">Сделать первый расчёт →</a>
+                <a href="calculator.php" style="color: #4CAF50;">Сделать первый расчёт →</a>
             </p>
         </div>
     <?php else: ?>
