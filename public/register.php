@@ -1,66 +1,91 @@
 <?php
+/**
+ * register.php — регистрация нового пользователя
+ * 
+ * Принимает логин и пароль, валидирует, хэширует пароль
+ * и сохраняет в таблицу users.
+ */
+
 require_once __DIR__ . '/../src/config/db.php';
 
-$message = "";
-$messageType = "";
+// Проверка, что подключение к БД установлено
+if ($conn->connect_error) {
+    error_log("register.php: DB connection error: " . $conn->connect_error);
+    $message = "Ошибка подключения к базе данных. Попробуйте позже.";
+    $messageType = "error";
+} else {
+    $message = "";
+    $messageType = "";
+}
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['register'])) {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['register']) && !$conn->connect_error) {
     $username = trim($_POST['username'] ?? '');
     $password = $_POST['password'] ?? '';
     
     $errors = [];
     
-    if (empty($username)) {
+    // Валидация логина
+    if ($username === '') {
         $errors[] = "Введите логин";
     } elseif (strlen($username) < 3) {
         $errors[] = "Логин должен содержать минимум 3 символа";
+    } elseif (strlen($username) > 50) {
+        $errors[] = "Логин не должен превышать 50 символов";
     } elseif (!preg_match('/^[a-zA-Z0-9_а-яА-ЯёЁ]+$/', $username)) {
         $errors[] = "Логин может содержать только буквы, цифры и подчёркивание";
     }
     
-    if (empty($password)) {
+    // Валидация пароля
+    if ($password === '') {
         $errors[] = "Введите пароль";
     } elseif (strlen($password) < 6) {
         $errors[] = "Пароль должен содержать минимум 6 символов";
+    } elseif (strlen($password) > 128) {
+        $errors[] = "Пароль не должен превышать 128 символов";
     }
+    
     if (!empty($errors)) {
-        $message = "Ошибка " . implode("; ", $errors);
+        $message = "Ошибка: " . implode("; ", $errors);
         $messageType = "error";
-        
     } else {
+        // Проверяем, не занят ли логин
         $stmt = $conn->prepare("SELECT id FROM users WHERE username = ?");
         if (!$stmt) {
-            die("Ошибка подготовки запроса: " . $conn->error);
-        }
-        
-        $stmt->bind_param("s", $username);
-        $stmt->execute();
-        $result = $stmt->get_result();
-        
-        if ($result->num_rows > 0) {
-            $message = "Пользователь с таким логином уже существует";
+            error_log("register.php prepare error (check): " . $conn->error);
+            $message = "Ошибка базы данных. Попробуйте позже.";
             $messageType = "error";
         } else {
-            $hashedPassword = password_hash($password, PASSWORD_DEFAULT);
+            $stmt->bind_param("s", $username);
+            $stmt->execute();
+            $result = $stmt->get_result();
             
-            $stmt = $conn->prepare("INSERT INTO users (username, password) VALUES (?, ?)");
-            if (!$stmt) {
-                $message = "Ошибка базы данных: " . $conn->error;
+            if ($result->num_rows > 0) {
+                $message = "Пользователь с таким логином уже существует";
                 $messageType = "error";
             } else {
-                $stmt->bind_param("ss", $username, $hashedPassword);
+                $hashedPassword = password_hash($password, PASSWORD_DEFAULT);
                 
-                if ($stmt->execute()) {
-                    $message = "Регистрация успешна! <a href='index.html'>Войти</a>";
-                    $messageType = "success";
-                } else {
-                    $message = "Ошибка при сохранении: " . $stmt->error;
+                $stmt2 = $conn->prepare("INSERT INTO users (username, password) VALUES (?, ?)");
+                if (!$stmt2) {
+                    error_log("register.php prepare error (insert): " . $conn->error);
+                    $message = "Ошибка базы данных. Попробуйте позже.";
                     $messageType = "error";
+                } else {
+                    $stmt2->bind_param("ss", $username, $hashedPassword);
+                    
+                    if ($stmt2->execute()) {
+                        $message = "Регистрация успешна! <a href='index.html'>Войти</a>";
+                        $messageType = "success";
+                    } else {
+                        error_log("register.php execute error: " . $stmt2->error);
+                        $message = "Ошибка при сохранении. Попробуйте позже.";
+                        $messageType = "error";
+                    }
+                    $stmt2->close();
                 }
             }
             $stmt->close();
         }
-        $stmt->close();
     }
 }
 ?>
@@ -176,10 +201,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['register'])) {
                 placeholder="Введите логин" 
                 required 
                 minlength="3"
+                maxlength="50"
                 pattern="[a-zA-Z0-9_а-яА-ЯёЁ]+"
                 value="<?= isset($_POST['username']) ? htmlspecialchars($_POST['username']) : '' ?>"
             >
-            <div class="form-hint">3–20 символов, буквы, цифры, _</div>
+            <div class="form-hint">3–50 символов, буквы, цифры, _</div>
         </div>
         <div class="form-group">
             <label for="password">Пароль</label>
@@ -190,6 +216,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['register'])) {
                 placeholder="Минимум 6 символов" 
                 required 
                 minlength="6"
+                maxlength="128"
             >
             <div class="form-hint">Используйте надёжный пароль</div>
         </div>
