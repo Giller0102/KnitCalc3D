@@ -1,19 +1,35 @@
 <?php
 session_start();
 
-// ПОДКЛЮЧЕНИЕ ЗАВИСИМОСТЕЙ
 require_once __DIR__ . '/../src/config/db.php';
 require_once __DIR__ . '/../src/data/types.php';
 
-// ПРОВЕРКА АВТОРИЗАЦИИ
+// Проверка подключения к БД
+if (!isset($conn) || $conn->connect_error) {
+    error_log("project2.php: DB connection failed: " . ($conn->connect_error ?? 'unknown'));
+    showError('Ошибка подключения к базе данных. Попробуйте позже.');
+}
+
 if (!isset($_SESSION['user_id']) || (int)$_SESSION['user_id'] <= 0) {
+    $_SESSION['error_message'] = 'Для выполнения расчёта необходимо авторизоваться.';
     header("Location: index.html");
     exit;
 }
 
 $user_id = (int)$_SESSION['user_id'];
 
-// ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ
+// Генерация токена, если его ещё нет
+if (!isset($_SESSION['csrf_token'])) {
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+}
+
+// Проверка токена при POST-запросе
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!isset($_POST['csrf_token']) || !hash_equals($_SESSION['csrf_token'], $_POST['csrf_token'])) {
+        error_log("project2.php: CSRF token mismatch for user_id={$user_id}");
+        showError('Ошибка безопасности. Обновите страницу и попробуйте снова.');
+    }
+}
 
 function getWeavingName(string $code): string {
     $names = [
@@ -21,7 +37,7 @@ function getWeavingName(string $code): string {
         'plated' => 'Платированная гладь',
         'plush'  => 'Плюшевое переплетение'
     ];
-    return $names[$code] ?? $code;
+    return $names[$code] ?? htmlspecialchars($code);
 }
 
 function showError(string $message): void {
@@ -33,13 +49,12 @@ function showError(string $message): void {
 <div class='container'>
     <h2>Ошибка</h2>
     <p>" . htmlspecialchars($message) . "</p>
-    <a href='calculator.php' class='btn btn-primary'>← Назад</a>
+    <a href='calculator.php' class='btn btn-primary'>← Назад к калькулятору</a>
 </div>
 </body></html>";
     exit;
 }
 
-// ПОЛУЧЕНИЕ И ВАЛИДАЦИЯ ВХОДНЫХ ДАННЫХ
 $weaving = trim($_POST['weaving'] ?? '');
 $type    = trim($_POST['type'] ?? '');
 $T       = floatval($_POST['T'] ?? 0);
@@ -59,9 +74,17 @@ if ($T <= 0) {
     showError('Линейная плотность покровной нити (T) должна быть больше 0.');
 }
 
+if ($T > 500) {
+    showError('Линейная плотность покровной нити (T) не должна превышать 500 текс.');
+}
+
 // Валидация в зависимости от переплетения
 if ($weaving === 'plated' && $Tg <= 0) {
     showError('Для платированной глади необходимо указать линейную плотность грунтовой нити (Tg).');
+}
+
+if ($weaving === 'plated' && $Tg > 200) {
+    showError('Линейная плотность грунтовой нити (Tg) не должна превышать 200 текс.');
 }
 
 if ($weaving === 'plush') {
@@ -71,14 +94,14 @@ if ($weaving === 'plush') {
     if ($V <= 0) {
         showError('Для плюшевого переплетения необходимо указать высоту ворса (V).');
     }
+    if ($V > 50) {
+        showError('Высота ворса (V) не должна превышать 50 мм.');
+    }
 }
 
-// ЗАГРУЗКА ХАРАКТЕРИСТИК НИТИ
-$gamma  = $types[$type]['gamma'];
-$delta  = $types[$type]['delta'];
+$gamma   = $types[$type]['gamma'];
+$delta   = $types[$type]['delta'];
 $typeName = $types[$type]['name'];
-
-// РАСЧЁТ ГЕОМЕТРИЧЕСКИХ ПАРАМЕТРОВ (по Далидовичу)
 
 // Диаметры нити
 $dy = 0.0357 * sqrt($T / $gamma);   // условный диаметр
@@ -91,8 +114,6 @@ $B = 0.865 * $A;
 
 // Длина нити в петле
 $l = 1.57 * $A + 2 * $B + M_PI * $d;
-
-// РАСЧЁТ ПЛОТНОСТЕЙ И МОДУЛЕЙ
 
 // Плотности (петель на 100 мм)
 $pg = 100 / $A;   // по горизонтали
@@ -116,8 +137,6 @@ $eg = $d / $A;   // по горизонтали
 // Рыхлость
 $ph = (M_PI * $dy * $dp * $gamma) / 4;
 $pt = (4 * $A * $B * 2 * $d * $ph) / (M_PI * pow($d, 2) * $l);
-
-// РАСЧЁТ ПОВЕРХНОСТНОЙ ПЛОТНОСТИ ТРИКОТАЖА
 $p1 = 0;
 $p2 = 0;
 $p3 = 0;
@@ -154,7 +173,6 @@ if ($weaving === 'cool') {
     $p3 = pow(10, -4) * $pg * $pv * ($lg1 * $Tg + $lpl * $T);
 }
 
-// СОХРАНЕНИЕ РАСЧЁТА В БД
 $stmt = $conn->prepare("
     INSERT INTO calculations 
     (user_id, weaving, type, T, Tg, V, dy, dp, d, l, pg, pv, c, p, ql, qp, qo, ev, eg, ph, pt, p1, p2, p3)
@@ -162,7 +180,7 @@ $stmt = $conn->prepare("
 ");
 
 if (!$stmt) {
-    error_log("DB prepare error in project2.php: " . $conn->error);
+    error_log("project2.php: DB prepare error: " . $conn->error);
     showError('Ошибка подготовки запроса к базе данных.');
 }
 
@@ -179,15 +197,25 @@ $stmt->bind_param(
 );
 
 if (!$stmt->execute()) {
-    error_log("DB execute error in project2.php: " . $stmt->error);
+    error_log("project2.php: DB execute error: " . $stmt->error);
+    $stmt->close();
     showError('Не удалось сохранить расчёт: ' . $stmt->error);
 }
 
 $last_calc_id = (int)$stmt->insert_id;
-$_SESSION['last_calc_id'] = $last_calc_id;
 $stmt->close();
 
-// ВЫВОД СТРАНИЦЫ РЕЗУЛЬТАТОВ
+// Проверка, что расчёт действительно сохранён
+if ($last_calc_id <= 0) {
+    error_log("project2.php: insert_id is 0 or negative after successful execute for user_id={$user_id}");
+    showError('Расчёт не был сохранён в базу данных.');
+}
+
+$_SESSION['last_calc_id'] = $last_calc_id;
+
+// Логирование успешного сохранения
+error_log("project2.php: Calculation saved successfully. ID: {$last_calc_id}, User: {$user_id}, Weaving: {$weaving}, Type: {$type}, T: {$T}");
+
 ?>
 <!DOCTYPE html>
 <html lang="ru">
@@ -330,7 +358,11 @@ $stmt->close();
     <div class="actions">
         <a href="calculator.php" class="btn btn-primary">Новый расчёт</a>
         <a href="history.php" class="btn btn-secondary">История расчётов</a>
-        <a href="visualize.html?id=<?= $last_calc_id ?>" class="btn btn-3d">3D-визуализация</a>
+        <?php if ($last_calc_id > 0): ?>
+            <a href="visualize.html?id=<?= $last_calc_id ?>" class="btn btn-3d">3D-визуализация</a>
+        <?php else: ?>
+            <span class="btn btn-3d" style="opacity: 0.5; cursor: not-allowed;">3D-визуализация недоступна</span>
+        <?php endif; ?>
     </div>
 </div>
 </body>

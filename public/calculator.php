@@ -58,6 +58,7 @@ if (!isset($_SESSION['user_id']) || (int)$_SESSION['user_id'] <= 0) {
 <div class="container">
     <h2>Калькулятор трикотажа</h2>
     <form action="project2.php" method="POST">
+        <input type="hidden" name="csrf_token" value="<?= $_SESSION['csrf_token'] ?>">
         <div class="field-group">
             <label>Переплетение:</label>
             <select name="weaving" id="weaving" required>
