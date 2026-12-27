@@ -770,6 +770,10 @@ function initScene() {
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     document.body.appendChild(renderer.domElement);
 
+    window.__getRenderer = function() {
+        return renderer;
+    };
+
     const ambient = new THREE.AmbientLight(0xffffff, 0.75);
     scene.add(ambient);
 

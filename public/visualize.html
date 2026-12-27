@@ -156,9 +156,41 @@
         #toggle-offset-panel:hover { background: rgba(69, 160, 73, 0.98); }
         #toggle-offset-panel:active { transform: translateY(1px); }
 
-        /* ============================================================================
-        MOBILE (< 768px)
-        ============================================================================ */
+        .export-section {
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px solid #eee;
+        }
+        .export-section h5 {
+            margin: 0 0 8px 0;
+            color: #555;
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .export-buttons {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+        .btn-export {
+            flex: 1;
+            min-width: 70px;
+            padding: 7px 4px;
+            border: none;
+            border-radius: 5px;
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.2s;
+            min-height: 36px;
+            color: white;
+        }
+        .btn-export-png { background: #2196F3; }
+        .btn-export-png:hover { background: #1976D2; }
+        .btn-export-jpg { background: #FF9800; }
+        .btn-export-jpg:hover { background: #F57C00; }
+
         @media (max-width: 767px) {
             #info {
                 max-width: 150px;
@@ -199,9 +231,6 @@
             }
         }
 
-        /* ============================================================================
-        TABLET (768px+)
-        ============================================================================ */
         @media (min-width: 768px) {
             #info {
                 max-width: 250px;
@@ -231,9 +260,6 @@
             }
         }
 
-        /* ============================================================================
-        DESKTOP (1024px+)
-        ============================================================================ */
         @media (min-width: 1024px) {
             #info {
                 max-width: 320px;
@@ -260,8 +286,6 @@
 
     <div id="offset-panel">
         <h4>Смещение рядов</h4>
-
-
 
         <div class="ctrl-row small" style="grid-template-columns: 110px 1fr 70px; margin-top: 10px;">
             <label style="color:#555;">Cam X:</label>
@@ -329,6 +353,13 @@
             <input type="number" id="num-pairz" min="0" max="10" step="0.1" value="2.0">
         </div>
 
+        <div class="export-section">
+            <h5>Экспорт изображения</h5>
+            <div class="export-buttons">
+                <button class="btn-export btn-export-png" id="btn-export-png">PNG</button>
+                <button class="btn-export btn-export-jpg" id="btn-export-jpg">JPG</button>
+            </div>
+        </div>
 
         <button id="panel-apply">Применить</button>
         <button id="panel-reset">Сброс</button>
@@ -343,7 +374,7 @@
             gapY: 0.3,
             bottomZ: 0.5,
             pairSpacingMultiplier: 1,
-            pairOffsetZ: 2.0,  // ← было 0
+            pairOffsetZ: 2.0,
         };
 
         const offsetControls = [
@@ -356,8 +387,6 @@
             ['sl-pairz', 'num-pairz', defaults.pairOffsetZ],
         ];
 
-
-
         offsetControls.forEach(([slId, numId]) => {
             const sl = document.getElementById(slId);
             const num = document.getElementById(numId);
@@ -365,7 +394,6 @@
             num.addEventListener('input', () => { sl.value = num.value; });
         });
 
-        // ===== Camera controls =====
         const camControls = [
             ['sl-camx', 'num-camx'],
             ['sl-camy', 'num-camy'],
@@ -416,7 +444,6 @@
             }
         });
 
-        // ===== Toggle: скрыть/показать панель "Смещение рядов" =====
         const toggleOffsetBtn = document.getElementById('toggle-offset-panel');
         const offsetPanel = document.getElementById('offset-panel');
 
@@ -427,7 +454,6 @@
         }
 
         if (toggleOffsetBtn && offsetPanel) {
-            // начальное состояние
             syncToggleButton();
 
             toggleOffsetBtn.addEventListener('click', () => {
@@ -436,6 +462,35 @@
                 syncToggleButton();
             });
         }
+
+        function downloadImage(dataUrl, filename) {
+            const link = document.createElement('a');
+            link.href = dataUrl;
+            link.download = filename;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        function exportImage(format) {
+            if (!window.__getRenderer) {
+                alert('3D-сцена ещё не загружена');
+                return;
+            }
+            const renderer = window.__getRenderer();
+            if (!renderer) return;
+
+            const canvas = renderer.domElement;
+            const dataUrl = canvas.toDataURL(
+                format === 'jpg' ? 'image/jpeg' : 'image/png',
+                0.95
+            );
+            const filename = `knit-visualization-${Date.now()}.${format}`;
+            downloadImage(dataUrl, filename);
+        }
+
+        document.getElementById('btn-export-png').addEventListener('click', () => exportImage('png'));
+        document.getElementById('btn-export-jpg').addEventListener('click', () => exportImage('jpg'));
 
     </script>
 
