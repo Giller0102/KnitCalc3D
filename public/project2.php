@@ -227,23 +227,25 @@ error_log("project2.php: Calculation saved successfully. ID: {$last_calc_id}, Us
     <style>
         .result-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-            gap: 15px;
-            margin: 20px 0;
+            grid-template-columns: 1fr;
+            gap: 12px;
+            margin: 15px 0;
         }
         .result-block {
             background: #f8f9fa;
-            padding: 15px;
+            padding: 12px;
             border-radius: 8px;
             border-left: 4px solid #4CAF50;
         }
         .result-block h4 {
-            margin: 0 0 10px 0;
+            margin: 0 0 8px 0;
             color: #333;
+            font-size: 16px;
         }
         .result-block p {
-            margin: 5px 0;
+            margin: 4px 0;
             font-size: 14px;
+            line-height: 1.4;
         }
         .highlight {
             font-weight: bold;
@@ -251,32 +253,26 @@ error_log("project2.php: Calculation saved successfully. ID: {$last_calc_id}, Us
         }
         .actions {
             display: flex;
+            flex-direction: column;
             gap: 10px;
-            flex-wrap: wrap;
-            margin-top: 25px;
+            margin-top: 20px;
         }
         .btn {
-            padding: 10px 20px;
+            padding: 12px 20px;
             border-radius: 6px;
             text-decoration: none;
             font-weight: 500;
             transition: 0.2s;
             display: inline-block;
+            text-align: center;
+            min-height: 44px;
+            line-height: 20px;
+            box-sizing: border-box;
         }
-        .btn-primary {
-            background: #4CAF50;
-            color: white;
-        }
-        .btn-primary:hover {
-            background: #45a049;
-        }
-        .btn-secondary {
-            background: #2196F3;
-            color: white;
-        }
-        .btn-secondary:hover {
-            background: #1976D2;
-        }
+        .btn-primary { background: #4CAF50; color: white; }
+        .btn-primary:hover { background: #45a049; }
+        .btn-secondary { background: #2196F3; color: white; }
+        .btn-secondary:hover { background: #1976D2; }
         .btn-3d {
             background: linear-gradient(135deg, #9C27B0, #673AB7);
             color: white;
@@ -287,12 +283,34 @@ error_log("project2.php: Calculation saved successfully. ID: {$last_calc_id}, Us
         }
         .result-summary {
             background: #e8f5e9;
-            padding: 15px;
+            padding: 12px;
             border-radius: 8px;
-            margin-bottom: 20px;
+            margin-bottom: 15px;
         }
         .result-summary p {
             margin: 5px 0;
+            font-size: 14px;
+        }
+
+        /* Tablet (768px+) */
+        @media (min-width: 768px) {
+            .result-grid {
+                grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+                gap: 15px;
+                margin: 20px 0;
+            }
+            .result-block {
+                padding: 15px;
+            }
+            .actions {
+                flex-direction: row;
+                flex-wrap: wrap;
+                margin-top: 25px;
+            }
+            .btn {
+                flex: 1;
+                min-width: 150px;
+            }
         }
     </style>
 </head>
