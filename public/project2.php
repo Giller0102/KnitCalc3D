@@ -378,8 +378,9 @@ error_log("project2.php: Calculation saved successfully. ID: {$last_calc_id}, Us
         <a href="history.php" class="btn btn-secondary">История расчётов</a>
         <?php if ($last_calc_id > 0): ?>
             <a href="visualize.html?id=<?= $last_calc_id ?>" class="btn btn-3d">3D-визуализация</a>
+            <a href="export_word.php?id=<?= $last_calc_id ?>" class="btn" style="background:#2B579A;color:white;">Экспорт в Word</a>
         <?php else: ?>
-            <span class="btn btn-3d" style="opacity: 0.5; cursor: not-allowed;">3D-визуализация недоступна</span>
+            <span class="btn btn-3d" style="opacity:0.5;cursor:not-allowed;">3D-визуализация недоступна</span>
         <?php endif; ?>
     </div>
 </div>

@@ -53,7 +53,6 @@
             transition: 0.3s;
             z-index: 20;
             font-size: 13px;
-            min-height: 44px;
             line-height: 28px;
         }
         .back-button:hover { background: #45a049; }
@@ -504,6 +503,20 @@
 
         document.getElementById('btn-export-png').addEventListener('click', () => exportImage('png'));
         document.getElementById('btn-export-jpg').addEventListener('click', () => exportImage('jpg'));
+
+        document.addEventListener('DOMContentLoaded', function() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const calcId = urlParams.get('id');
+            
+            if (calcId) {
+                const exportBtn = document.createElement('a');
+                exportBtn.href = 'export_word.php?id=' + calcId;
+                exportBtn.className = 'back-button';
+                exportBtn.style.cssText = 'left:200px;background:#2B579A;';
+                exportBtn.textContent = 'Экспорт в Word';
+                document.body.appendChild(exportBtn);
+            }
+        });
 
     </script>
 
