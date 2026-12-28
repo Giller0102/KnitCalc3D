@@ -1,0 +1,8 @@
+{
+    "name": "franz-gilevskaya/knitcalc3d",
+    "description": "Parametric calculation and 3D visualization of knitted fabrics",
+    "type": "project",
+    "require": {
+        "php": ">=7.4"
+    }
+}

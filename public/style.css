@@ -1,34 +1,47 @@
+* {
+    box-sizing: border-box;
+}
+
 body {
     margin: 0;
     font-family: 'Segoe UI', Arial, sans-serif;
     background: linear-gradient(135deg, #cfd9df, #e2ebf0);
+    min-height: 100vh;
 }
+
 .container {
-    width: 90%;
+    width: 95%;
     max-width: 900px;
-    margin: 40px auto;
+    margin: 20px auto;
     background: white;
-    padding: 25px;
+    padding: 15px;
     border-radius: 15px;
     box-shadow: 0 10px 25px rgba(0,0,0,0.1);
 }
+
 h1, h2 {
     text-align: center;
     color: #333;
+    font-size: 1.5rem;
+    margin: 15px 0;
 }
+
 form {
     display: flex;
     flex-direction: column;
-    gap: 15px;
+    gap: 12px;
 }
+
 input, select {
     width: 100%;
     padding: 12px;
     border-radius: 8px;
     border: 1px solid #ccc;
-    font-size: 14px;
+    font-size: 16px;
     box-sizing: border-box;
+    min-height: 44px;
 }
+
 button {
     padding: 12px;
     border: none;
@@ -38,30 +51,44 @@ button {
     font-size: 16px;
     cursor: pointer;
     transition: 0.3s;
+    min-height: 44px;
 }
+
 button:hover {
     background: #45a049;
 }
+
+button:active {
+    transform: scale(0.98);
+}
+
 .result {
     margin-top: 20px;
     padding: 15px;
     background: #f4f6f8;
     border-radius: 10px;
 }
+
 table {
     width: 100%;
     border-collapse: collapse;
     margin-top: 20px;
+    overflow-x: auto;
+    display: block;
 }
+
 th, td {
-    padding: 10px;
+    padding: 8px;
     border-bottom: 1px solid #ddd;
     text-align: center;
+    font-size: 14px;
 }
+
 th {
     background: #4CAF50;
     color: white;
 }
+
 a {
     display: inline-block;
     margin-top: 15px;
@@ -71,60 +98,128 @@ a {
     padding: 10px 15px;
     border-radius: 8px;
 }
+
 .auth-links a {
     color: #fff;
     padding: 10px 30px;
     margin-left: 20px;
 }
+
 a:hover {
     background: #1976D2;
 }
+
 #tg_block, #v_block {
     display: none;
     width: 100%;
 }
+
 .history-title {
     text-align: center;
     margin-bottom: 20px;
 }
+
 .card {
     background: white;
-    padding: 20px;
+    padding: 15px;
     border-radius: 15px;
-    margin-bottom: 20px;
+    margin-bottom: 15px;
     box-shadow: 0 5px 15px rgba(0,0,0,0.1);
     transition: 0.3s;
 }
+
 .card:hover {
     transform: translateY(-3px);
 }
+
 .block {
-    margin-bottom: 15px;
+    margin-bottom: 12px;
     padding: 10px;
     background: #f4f6f8;
     border-radius: 10px;
 }
+
 .block-title {
     font-weight: bold;
     margin-bottom: 5px;
     color: #333;
+    font-size: 14px;
 }
+
 .divider {
     height: 1px;
     background: #ddd;
     margin: 10px 0;
 }
+
 .actions {
     margin-top: 10px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
 }
+
 .actions a {
-    margin-right: 10px;
-    padding: 8px 12px;
+    margin-right: 0;
     background: #2196F3;
     color: white;
     border-radius: 6px;
     text-decoration: none;
+    font-size: 14px;
 }
+
 .actions a:hover {
     background: #1976D2;
+}
+
+@media (min-width: 768px) {
+    .container {
+        width: 90%;
+        margin: 40px auto;
+        padding: 25px;
+    }
+
+    h1, h2 {
+        font-size: 2rem;
+    }
+
+    form {
+        gap: 15px;
+    }
+
+    input, select {
+        font-size: 14px;
+    }
+
+    .card {
+        padding: 20px;
+    }
+
+    .block {
+        margin-bottom: 15px;
+    }
+
+    table {
+        display: table;
+    }
+
+    th, td {
+        padding: 10px;
+    }
+}
+
+@media (min-width: 1024px) {
+    .container {
+        max-width: 900px;
+    }
+
+    h1, h2 {
+        font-size: 2.2rem;
+    }
+}
+
+@media (min-width: 1200px) {
+    .container {
+        max-width: 1000px;
+    }
 }
