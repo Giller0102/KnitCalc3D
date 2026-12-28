@@ -9,25 +9,38 @@ if (!isset($_SESSION['user_id']) || (int)$_SESSION['user_id'] <= 0) {
 
 $user_id = (int)$_SESSION['user_id'];
 
-// Параметры пагинации
-$per_page = 5; // записей на странице
+$filter = $_GET['filter'] ?? 'all';
+if (!in_array($filter, ['all', 'favorite'], true)) {
+    $filter = 'all';
+}
+
+$per_page = 5;
 $page = isset($_GET['page']) ? max(1, (int)$_GET['page']) : 1;
 $offset = ($page - 1) * $per_page;
 
-// Подсчёт общего количества записей
-$count_stmt = $conn->prepare("SELECT COUNT(*) as total FROM calculations WHERE user_id = ?");
+$whereClause = "user_id = ?";
+$whereFavorite = "";
+if ($filter === 'favorite') {
+    $whereFavorite = " AND is_favorite = 1";
+}
+$fullWhere = $whereClause . $whereFavorite;
+
+$count_stmt = $conn->prepare("SELECT COUNT(*) as total FROM calculations WHERE $fullWhere");
 $count_stmt->bind_param("i", $user_id);
 $count_stmt->execute();
 $total = (int)$count_stmt->get_result()->fetch_assoc()['total'];
 $count_stmt->close();
 
-$total_pages = ceil($total / $per_page);
+$total_pages = max(1, ceil($total / $per_page));
 
-// Получение записей с пагинацией
-// Сначала избранное, потом по дате (новые сверху)
+if ($page > $total_pages) {
+    $page = $total_pages;
+    $offset = ($page - 1) * $per_page;
+}
+
 $stmt = $conn->prepare("
     SELECT * FROM calculations 
-    WHERE user_id = ? 
+    WHERE $fullWhere
     ORDER BY is_favorite DESC, id DESC
     LIMIT ? OFFSET ?
 ");
@@ -79,6 +92,12 @@ function fmt(float $value, int $decimals = 4): string {
 function esc(string $value): string {
     return htmlspecialchars($value, ENT_QUOTES, 'UTF-8');
 }
+
+$fav_count_stmt = $conn->prepare("SELECT COUNT(*) as cnt FROM calculations WHERE user_id = ? AND is_favorite = 1");
+$fav_count_stmt->bind_param("i", $user_id);
+$fav_count_stmt->execute();
+$fav_count = (int)$fav_count_stmt->get_result()->fetch_assoc()['cnt'];
+$fav_count_stmt->close();
 ?>
 <!DOCTYPE html>
 <html lang="ru">
@@ -96,6 +115,41 @@ function esc(string $value): string {
         }
         .history-header h2 {
             margin: 0;
+        }
+        .filter-bar {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        .filter-btn {
+            padding: 8px 18px;
+            border-radius: 20px;
+            text-decoration: none;
+            font-size: 14px;
+            font-weight: 500;
+            transition: 0.2s;
+            border: 2px solid transparent;
+        }
+        .filter-btn-all {
+            background: #f0f0f0;
+            color: #333;
+        }
+        .filter-btn-all.active {
+            background: #2196F3;
+            color: white;
+        }
+        .filter-btn-fav {
+            background: #fff8e1;
+            color: #333;
+            border-color: #FFC107;
+        }
+        .filter-btn-fav.active {
+            background: #FFC107;
+            color: #333;
+        }
+        .filter-btn:hover {
+            transform: translateY(-1px);
         }
         .empty-state {
             text-align: center;
@@ -230,12 +284,29 @@ function esc(string $value): string {
         <a href="calculator.php" class="btn btn-back">Новый расчёт</a>
     </div>
 
+    <!-- Фильтр -->
+    <div class="filter-bar">
+        <a href="?filter=all" class="filter-btn filter-btn-all <?= $filter === 'all' ? 'active' : '' ?>">
+            Все расчёты (<?= $total ?>)
+        </a>
+        <a href="?filter=favorite" class="filter-btn filter-btn-fav <?= $filter === 'favorite' ? 'active' : '' ?>">
+            ★ Избранное (<?= $fav_count ?>)
+        </a>
+    </div>
+
     <?php if ($total === 0): ?>
         <div class="empty-state">
-            <p>Пока нет сохранённых расчётов</p>
-            <p style="font-size: 14px; margin-top: 10px;">
-                <a href="calculator.php" style="color: #4CAF50;">Сделать первый расчёт →</a>
-            </p>
+            <?php if ($filter === 'favorite'): ?>
+                <p>У вас пока нет избранных расчётов</p>
+                <p style="font-size: 14px; margin-top: 10px;">
+                    Добавьте расчёт в избранное, нажав ☆ в списке «Все расчёты»
+                </p>
+            <?php else: ?>
+                <p>Пока нет сохранённых расчётов</p>
+                <p style="font-size: 14px; margin-top: 10px;">
+                    <a href="calculator.php" style="color: #4CAF50;">Сделать первый расчёт →</a>
+                </p>
+            <?php endif; ?>
         </div>
     <?php else: ?>
         <?php while ($row = $result->fetch_assoc()): ?>
@@ -323,7 +394,7 @@ function esc(string $value): string {
         <?php if ($total_pages > 1): ?>
             <div class="pagination">
                 <?php if ($page > 1): ?>
-                    <a href="?page=<?= $page - 1 ?>">&laquo; Назад</a>
+                    <a href="?filter=<?= $filter ?>&page=<?= $page - 1 ?>">&laquo; Назад</a>
                 <?php else: ?>
                     <span class="disabled">&laquo; Назад</span>
                 <?php endif; ?>
@@ -332,18 +403,18 @@ function esc(string $value): string {
                     <?php if ($i === $page): ?>
                         <span class="active"><?= $i ?></span>
                     <?php else: ?>
-                        <a href="?page=<?= $i ?>"><?= $i ?></a>
+                        <a href="?filter=<?= $filter ?>&page=<?= $i ?>"><?= $i ?></a>
                     <?php endif; ?>
                 <?php endfor; ?>
 
                 <?php if ($page < $total_pages): ?>
-                    <a href="?page=<?= $page + 1 ?>">Вперёд &raquo;</a>
+                    <a href="?filter=<?= $filter ?>&page=<?= $page + 1 ?>">Вперёд &raquo;</a>
                 <?php else: ?>
                     <span class="disabled">Вперёд &raquo;</span>
                 <?php endif; ?>
             </div>
             <div class="pagination-info">
-                Страница <?= $page ?> из <?= $total_pages ?> (всего <?= $total ?> расчётов)
+                Страница <?= $page ?> из <?= $total_pages ?> (всего <?= $total ?> расчётов<?= $filter === 'favorite' ? ' в избранном' : '' ?>)
             </div>
         <?php endif; ?>
     <?php endif; ?>
