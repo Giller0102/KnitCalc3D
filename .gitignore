@@ -1,5 +1,4 @@
 # Конфигурация и секреты
-db.php
 config.php
 .env
 *.env.local

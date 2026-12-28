@@ -52,5 +52,5 @@ Frontend: HTML5, CSS3, JavaScript (ES6+)
 
 1. **Клонируйте репозиторий:**
    ```bash
-   git clone https://github.com/your-username/knitcalc3d.git
+   git clone https://github.com/Giller0102/KnitCalc3D
    cd knitcalc3d
