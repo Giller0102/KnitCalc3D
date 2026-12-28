@@ -1,6 +1,6 @@
 # KnitCalc3D - Параметрический расчёт и 3D-визуализация трикотажных переплетений
 
-## Официальная документация по технологиям
+## Ссылки на официальную документацию по технологиям
 
 [![PHP](https://img.shields.io/badge/PHP-7.4%2B-blue)](https://www.php.net/)
 [![MySQL](https://img.shields.io/badge/MySQL-5.7%2B-orange)](https://www.mysql.com/)

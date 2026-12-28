@@ -166,7 +166,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['register']) && !$conn
             font-size: 14px;
         }
         .auth-links a {
-            color: #2196F3;
             text-decoration: none;
         }
         .auth-links a:hover {

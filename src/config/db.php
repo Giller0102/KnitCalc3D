@@ -3,7 +3,7 @@ $host = getenv('MYSQL_ADDON_HOST') ?: 'bhby36vh89350vumj5hh-mysql.services.cleve
 $port = getenv('MYSQL_ADDON_PORT') ?: '3306';
 $username = getenv('MYSQL_ADDON_USER') ?: 'u37qtkr4e6271q7v';
 $password = getenv('MYSQL_ADDON_PASSWORD') ?: 'M9T1NrsDKK6dg2jBD2SN';
-$database = getenv('MYSQL_ADDON_DB') ?: 'knit_calculator';
+$database = getenv('MYSQL_ADDON_DB') ?: 'bhby36vh89350vumj5hh';
 
 $conn = new mysqli($host, $username, $password, $database, $port);
 
